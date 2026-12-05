@@ -1,0 +1,1012 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Bookmark,
+  Copy,
+  Eye,
+  EyeOff,
+  ImagePlus,
+  Lock,
+  Plus,
+  Redo2,
+  RotateCcw,
+  Share2,
+  Trash2,
+  Type,
+  Undo2,
+  Unlock,
+} from 'lucide-react';
+import {
+  DEFAULT_POSTER_CONFIG,
+  MOTION_PRESETS,
+  PALETTES,
+  POSTER_FORMATS,
+  resolvePalette,
+} from '../data/palettes';
+import {
+  exportPosterCompositionFramesZip,
+  exportPosterCompositionRaster,
+  exportPosterCompositionSvg,
+  exportPosterCompositionVideo,
+  shareArtwork,
+  slugifyWords,
+} from '../engine/export';
+import {
+  getPosterDimensions,
+  getPresetDuration,
+  type PosterGardenData,
+  renderPosterComposition,
+} from '../engine/poster';
+import { createCanvasBackend } from '../engine/renderer';
+import { useDocumentVisibility } from '../state/useDocumentVisibility';
+import type {
+  GardenConfig,
+  PosterConfig,
+  PosterFormatId,
+  PosterLayer,
+  PosterTextLayer,
+  TextAlign,
+  TextPosition,
+} from '../types/garden';
+import { ColorWell, ErrorBanner, ExportProgressBar, SliderField } from './ui/Controls';
+
+interface PosterStudioProps {
+  posterConfig: PosterConfig;
+  onPosterConfigChange: (patch: Partial<PosterConfig>) => void;
+  gardenConfig: GardenConfig;
+  onGardenConfigChange: (patch: Partial<GardenConfig>) => void;
+  onSavePoster: (blobs: { thumbnailBlob: Blob; fullResBlob: Blob }) => Promise<void>;
+}
+
+type StudioSubTab = 'design' | 'layers' | 'export';
+
+export function PosterStudio({
+  posterConfig,
+  onPosterConfigChange,
+  gardenConfig,
+  onGardenConfigChange,
+  onSavePoster,
+}: PosterStudioProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const startAtRef = useRef<number>(performance.now());
+  const abortRef = useRef<AbortController | null>(null);
+  const gardenCacheRef = useRef<Map<number, PosterGardenData>>(new Map());
+  const photoCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
+
+  const [subTab, setSubTab] = useState<StudioSubTab>('design');
+  const [selectedLayerId, setSelectedLayerId] = useState<string>(
+    posterConfig.layers?.[0]?.id || 'layer-botanical-main'
+  );
+  const [undoStack, setUndoStack] = useState<PosterConfig[]>([]);
+  const [redoStack, setRedoStack] = useState<PosterConfig[]>([]);
+
+  const [exportScale, setExportScale] = useState<number>(1);
+  const [jpegQuality, setJpegQuality] = useState<number>(0.92);
+  const [exportFps, setExportFps] = useState<number>(30);
+  const [exportBitrate, setExportBitrate] = useState<number>(14);
+  const [transparentBg, setTransparentBg] = useState<boolean>(false);
+  const [isExporting, setIsExporting] = useState<boolean>(false);
+  const [progress, setProgress] = useState<{ cur: number; total: number } | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string>('');
+  const [errorMsg, setErrorMsg] = useState<string>('');
+  const isVisible = useDocumentVisibility();
+
+  const dims = useMemo(() => getPosterDimensions(posterConfig), [posterConfig]);
+  const pal = useMemo(() => resolvePalette(gardenConfig), [gardenConfig]);
+  const durationMs = getPresetDuration(gardenConfig);
+  const layers = posterConfig.layers?.length ? posterConfig.layers : DEFAULT_POSTER_CONFIG.layers;
+  const selectedLayer = layers.find((l) => l.id === selectedLayerId) || layers[0];
+
+  // Clear garden cache when botanical/typography/words/format change
+  useEffect(() => {
+    gardenCacheRef.current.clear();
+  }, [
+    posterConfig.words,
+    posterConfig.seed,
+    posterConfig.format,
+    posterConfig.customWidth,
+    posterConfig.customHeight,
+    posterConfig.margins,
+    posterConfig.textPosition,
+    gardenConfig.compositionStyle,
+    gardenConfig.density,
+    gardenConfig.flowerSize,
+    gardenConfig.stemLength,
+    gardenConfig.petalVariation,
+    gardenConfig.textAlign,
+    gardenConfig.letterSpacing,
+    gardenConfig.fontSizeScale,
+  ]);
+
+  // Preload any photo layer images
+  useEffect(() => {
+    layers.forEach((l) => {
+      if (l.kind === 'photo' && !photoCacheRef.current.has(l.imageDataUrl)) {
+        const img = new Image();
+        img.src = l.imageDataUrl;
+        photoCacheRef.current.set(l.imageDataUrl, img);
+      }
+    });
+  }, [layers]);
+
+  useEffect(() => {
+    startAtRef.current = performance.now();
+  }, [gardenConfig.motionPreset]);
+
+  useEffect(() => {
+    let rafId = 0;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const systemReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = systemReduced || gardenConfig.reducedMotionOverride;
+
+    const renderOnce = (now: number) => {
+      renderPosterComposition(
+        createCanvasBackend(ctx),
+        posterConfig,
+        gardenConfig,
+        now - startAtRef.current,
+        {
+          transparentBg,
+          isReducedMotion: reduced,
+          gardenCache: gardenCacheRef.current,
+          photoCache: photoCacheRef.current,
+        }
+      );
+    };
+
+    renderOnce(performance.now());
+    if (!isVisible || reduced) return;
+
+    const loop = (now: number) => {
+      renderOnce(now);
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(rafId);
+  }, [posterConfig, gardenConfig, transparentBg, isVisible]);
+
+  const commitChange = (patch: Partial<PosterConfig>) => {
+    setUndoStack((prev) => [...prev.slice(-29), posterConfig]);
+    setRedoStack([]);
+    onPosterConfigChange(patch);
+  };
+
+  const handleUndo = () => {
+    if (undoStack.length === 0) return;
+    const prev = undoStack[undoStack.length - 1];
+    setUndoStack((s) => s.slice(0, -1));
+    setRedoStack((s) => [posterConfig, ...s]);
+    onPosterConfigChange(prev);
+  };
+
+  const handleRedo = () => {
+    if (redoStack.length === 0) return;
+    const next = redoStack[0];
+    setRedoStack((s) => s.slice(1));
+    setUndoStack((s) => [...s, posterConfig]);
+    onPosterConfigChange(next);
+  };
+
+  const handleReset = () => {
+    commitChange({
+      ...DEFAULT_POSTER_CONFIG,
+      words: posterConfig.words,
+    });
+    setSelectedLayerId(DEFAULT_POSTER_CONFIG.layers[0].id);
+    setStatusMsg('Reset poster layout & layers.');
+  };
+
+  const updateLayer = (id: string, patch: Partial<PosterLayer>) => {
+    const nextLayers = layers.map((l) => (l.id === id ? ({ ...l, ...patch } as PosterLayer) : l));
+    commitChange({ layers: nextLayers });
+  };
+
+  const moveLayer = (id: string, dir: -1 | 1) => {
+    const idx = layers.findIndex((l) => l.id === id);
+    const target = idx + dir;
+    if (idx < 0 || target < 0 || target >= layers.length) return;
+    const next = [...layers];
+    const [item] = next.splice(idx, 1);
+    next.splice(target, 0, item);
+    commitChange({ layers: next });
+  };
+
+  const duplicateLayer = (layer: PosterLayer) => {
+    const copy: PosterLayer = {
+      ...layer,
+      id: `layer-${Date.now()}`,
+      name: `${layer.name} copy`,
+      x: Math.min(0.4, layer.x + 0.04),
+      y: Math.min(0.4, layer.y + 0.04),
+      locked: false,
+    };
+    commitChange({ layers: [...layers, copy] });
+    setSelectedLayerId(copy.id);
+  };
+
+  const deleteLayer = (id: string) => {
+    if (layers.length <= 1) return;
+    const next = layers.filter((l) => l.id !== id);
+    commitChange({ layers: next });
+    if (selectedLayerId === id) setSelectedLayerId(next[0].id);
+  };
+
+  const addTextLayer = () => {
+    const tLayer: PosterTextLayer = {
+      id: `layer-text-${Date.now()}`,
+      name: `Text ${layers.filter((l) => l.kind === 'text').length + 1}`,
+      kind: 'text',
+      visible: true,
+      locked: false,
+      x: 0,
+      y: 0.34,
+      scale: 1,
+      rotation: 0,
+      opacity: 1,
+      text: 'Private Gallery',
+      fontFamily: 'playfair',
+      fontSize: 44,
+      fontWeight: 600,
+      align: 'center',
+      lineHeight: 1.2,
+      letterSpacing: 0.04,
+      color: null,
+    };
+    commitChange({ layers: [...layers, tLayer] });
+    setSelectedLayerId(tLayer.id);
+  };
+
+  const addBotanicalLayer = () => {
+    const bLayer: PosterLayer = {
+      id: `layer-botanical-${Date.now()}`,
+      name: `Botanical ${layers.filter((l) => l.kind === 'botanical').length + 1}`,
+      kind: 'botanical',
+      visible: true,
+      locked: false,
+      x: 0,
+      y: 0,
+      scale: 0.85,
+      rotation: 0,
+      opacity: 0.85,
+      seedOffset: Math.floor(Math.random() * 10000),
+    };
+    commitChange({ layers: [...layers, bLayer] });
+    setSelectedLayerId(bLayer.id);
+  };
+
+  const handlePhotoLayerUpload = (file: File) => {
+    if (!['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(file.type.toLowerCase())) {
+      setErrorMsg('Please select a JPG, PNG, or WebP image for the photo layer.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        const pLayer: PosterLayer = {
+          id: `layer-photo-${Date.now()}`,
+          name: file.name.slice(0, 18) || 'Photo Layer',
+          kind: 'photo',
+          visible: true,
+          locked: false,
+          x: 0,
+          y: 0,
+          scale: 1,
+          rotation: 0,
+          opacity: 0.75,
+          imageDataUrl: reader.result,
+        };
+        commitChange({ layers: [...layers, pLayer] });
+        setSelectedLayerId(pLayer.id);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const cancelExport = () => abortRef.current?.abort();
+
+  const runRasterExport = async (format: 'png' | 'jpeg') => {
+    setErrorMsg('');
+    setStatusMsg(`Rendering ${format.toUpperCase()}…`);
+    try {
+      await exportPosterCompositionRaster(
+        posterConfig,
+        gardenConfig,
+        performance.now() - startAtRef.current,
+        {
+          format,
+          scale: exportScale,
+          quality: jpegQuality,
+          transparentBg,
+          photoCache: photoCacheRef.current,
+        }
+      );
+      setStatusMsg(`Saved ${dims.width * exportScale}×${dims.height * exportScale} ${format.toUpperCase()}.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : `${format.toUpperCase()} export failed.`);
+      setStatusMsg('');
+    }
+  };
+
+  const runSvgExport = () => {
+    setErrorMsg('');
+    try {
+      exportPosterCompositionSvg(posterConfig, gardenConfig, performance.now() - startAtRef.current, {
+        transparentBg,
+      });
+      setStatusMsg('Saved vector SVG.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'SVG export failed.');
+    }
+  };
+
+  const runVideoExport = async () => {
+    if (isExporting) return;
+    setErrorMsg('');
+    setStatusMsg('');
+    setIsExporting(true);
+    const ac = new AbortController();
+    abortRef.current = ac;
+
+    try {
+      const res = await exportPosterCompositionVideo(posterConfig, gardenConfig, {
+        fps: exportFps,
+        qualityMbps: exportBitrate,
+        photoCache: photoCacheRef.current,
+        signal: ac.signal,
+        onProgress: (cur, total) => setProgress({ cur, total }),
+      });
+      setStatusMsg(`Saved ${res.ext.toUpperCase()} · ${res.totalFrames} frames.`);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setStatusMsg('Export cancelled.');
+      } else {
+        setErrorMsg(err instanceof Error ? err.message : 'Video export failed.');
+      }
+    } finally {
+      setIsExporting(false);
+      setProgress(null);
+      abortRef.current = null;
+    }
+  };
+
+  const runZipExport = async () => {
+    if (isExporting) return;
+    setErrorMsg('');
+    setStatusMsg('');
+    setIsExporting(true);
+    const ac = new AbortController();
+    abortRef.current = ac;
+
+    try {
+      const total = await exportPosterCompositionFramesZip(posterConfig, gardenConfig, {
+        fps: exportFps,
+        transparentBg,
+        photoCache: photoCacheRef.current,
+        signal: ac.signal,
+        onProgress: (cur, tot) => setProgress({ cur, total: tot }),
+      });
+      setStatusMsg(`Saved ${total} PNG frames (.zip).`);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setStatusMsg('Export cancelled.');
+      } else {
+        setErrorMsg(err instanceof Error ? err.message : 'ZIP export failed.');
+      }
+    } finally {
+      setIsExporting(false);
+      setProgress(null);
+      abortRef.current = null;
+    }
+  };
+
+  const handleSave = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    setErrorMsg('');
+    setStatusMsg('Saving draft to My Garden…');
+    const thumbCanvas = document.createElement('canvas');
+    try {
+      const fullResBlob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
+      if (!fullResBlob) throw new Error('Failed to encode poster artwork.');
+
+      const maxDim = 540;
+      const sc = Math.min(1, maxDim / Math.max(canvas.width, canvas.height));
+      thumbCanvas.width = Math.round(canvas.width * sc);
+      thumbCanvas.height = Math.round(canvas.height * sc);
+      const tctx = thumbCanvas.getContext('2d');
+      if (tctx) tctx.drawImage(canvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
+      const thumbnailBlob = await new Promise<Blob | null>((r) => thumbCanvas.toBlob(r, 'image/png'));
+      if (!thumbnailBlob) throw new Error('Failed to encode poster thumbnail.');
+
+      await onSavePoster({ thumbnailBlob, fullResBlob });
+      setStatusMsg('Saved poster draft to My Garden.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to save poster draft.');
+      setStatusMsg('');
+    } finally {
+      thumbCanvas.width = 0;
+      thumbCanvas.height = 0;
+    }
+  };
+
+  const handleShare = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    setErrorMsg('');
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
+    if (!blob) return;
+    const slug = slugifyWords(posterConfig.words);
+    const desc = `"${posterConfig.words}" — created with Poppy Type (${PALETTES[gardenConfig.paletteIdx].name}, ${gardenConfig.motionPreset})`;
+    try {
+      const res = await shareArtwork(blob, `letterbloom-${slug}.png`, 'Poppy Type Poster', desc);
+      setStatusMsg(res === 'shared' ? 'Shared via system sheet.' : 'Downloaded PNG & copied description.');
+    } catch {
+      setStatusMsg('Share cancelled.');
+    }
+  };
+
+  return (
+    <div className="h-full bg-[#111110] text-[#EDEDED] font-mono-ui text-xs tracking-[0.03em] flex flex-col md:grid md:grid-cols-[minmax(320px,380px)_1fr] overflow-y-auto md:overflow-hidden">
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) handlePhotoLayerUpload(f);
+          e.target.value = '';
+        }}
+        className="hidden"
+      />
+
+      {/* Left Studio Panel */}
+      <aside className="order-2 md:order-1 bg-[#161615] border-t md:border-t-0 md:border-r border-[#262624] flex flex-col md:overflow-hidden md:pt-24 lg:pt-16">
+        <div className="px-5 py-4 border-b border-[#262624] flex items-center justify-between gap-2">
+          <div>
+            <h1 className="font-playfair font-semibold text-xl leading-tight text-white">
+              Poster Studio
+            </h1>
+            <div className="text-[10px] text-[#8C8C88]">
+              {dims.width} × {dims.height} · {(durationMs / 1000).toFixed(1)}s · {layers.length} layer{layers.length === 1 ? '' : 's'}
+            </div>
+          </div>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={undoStack.length === 0}
+              onClick={handleUndo}
+              title="Undo poster edit"
+              aria-label="Undo poster edit"
+              className="p-1.5 rounded-full border border-[#2E2E2C] text-[#BDBDBD] hover:text-white disabled:opacity-35"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={redoStack.length === 0}
+              onClick={handleRedo}
+              title="Redo poster edit"
+              aria-label="Redo poster edit"
+              className="p-1.5 rounded-full border border-[#2E2E2C] text-[#BDBDBD] hover:text-white disabled:opacity-35"
+            >
+              <Redo2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              title="Reset poster"
+              aria-label="Reset poster"
+              className="p-1.5 rounded-full border border-[#2E2E2C] text-[#BDBDBD] hover:text-white"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Sub-tabs */}
+        <div className="grid grid-cols-3 border-b border-[#262624] text-[11px]">
+          {(
+            [
+              ['design', 'Design'],
+              ['layers', `Layers (${layers.length})`],
+              ['export', 'Export'],
+            ] as Array<[StudioSubTab, string]>
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setSubTab(id)}
+              className={`py-2.5 text-center border-b-2 transition-colors ${
+                subTab === id
+                  ? 'border-white text-white bg-[#1B1B19]'
+                  : 'border-transparent text-[#8C8C88] hover:text-white'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
+          {subTab === 'design' && (
+            <>
+              {/* Words & Draft */}
+              <section className="space-y-2.5">
+                <label htmlFor="poster-words" className="block text-[11px] uppercase tracking-[0.08em] text-[#8C8C88]">
+                  BOTANICAL WORDS
+                </label>
+                <textarea
+                  id="poster-words"
+                  rows={2}
+                  maxLength={60}
+                  value={posterConfig.words}
+                  onChange={(e) => commitChange({ words: e.target.value })}
+                  className="w-full bg-[#0E0E0D] border border-[#2E2E2C] focus:border-white rounded-[10px] px-3 py-2 text-white font-playfair font-semibold text-[20px] leading-snug outline-none resize-none"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => commitChange({ seed: (Math.random() * 0xffffffff) >>> 0 })}
+                    className="px-3.5 py-2 rounded-full border border-[#2E2E2C] text-xs text-[#EDEDED] hover:border-white"
+                  >
+                    Regrow
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSave}
+                    className="px-3.5 py-2 rounded-full border border-[#2E2E2C] text-xs text-[#EDEDED] hover:border-white inline-flex items-center gap-1.5"
+                  >
+                    <Bookmark className="w-3.5 h-3.5" /> Save Draft
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleShare}
+                    className="px-3.5 py-2 rounded-full border border-[#2E2E2C] text-xs text-[#EDEDED] hover:border-white inline-flex items-center gap-1.5"
+                  >
+                    <Share2 className="w-3.5 h-3.5" /> Share
+                  </button>
+                </div>
+              </section>
+
+              {/* Format & Layout */}
+              <section className="space-y-2.5">
+                <div className="text-[11px] uppercase tracking-[0.08em] text-[#8C8C88]">FORMAT &amp; LAYOUT</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {POSTER_FORMATS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => commitChange({ format: f.id as PosterFormatId })}
+                      aria-pressed={posterConfig.format === f.id}
+                      className={`text-left px-3 py-2 rounded-[10px] border transition-colors ${
+                        posterConfig.format === f.id
+                          ? 'border-white bg-[#1E1E1C]'
+                          : 'border-[#2E2E2C] hover:border-[#666662]'
+                      }`}
+                    >
+                      <div className="text-xs text-white">{f.label}</div>
+                      <div className="text-[10px] text-[#8C8C88]">{f.sub}</div>
+                    </button>
+                  ))}
+                </div>
+
+                {posterConfig.format === 'custom' && (
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <label className="text-[10px] text-[#8C8C88]">
+                      Width (px)
+                      <input
+                        type="number"
+                        min={320}
+                        max={4096}
+                        value={posterConfig.customWidth}
+                        onChange={(e) => commitChange({ customWidth: Number(e.target.value) || 1200 })}
+                        className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2.5 py-1.5 text-white text-xs"
+                      />
+                    </label>
+                    <label className="text-[10px] text-[#8C8C88]">
+                      Height (px)
+                      <input
+                        type="number"
+                        min={320}
+                        max={4096}
+                        value={posterConfig.customHeight}
+                        onChange={(e) => commitChange({ customHeight: Number(e.target.value) || 1500 })}
+                        className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2.5 py-1.5 text-white text-xs"
+                      />
+                    </label>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2 pt-1">
+                  {(['top', 'center', 'bottom'] as TextPosition[]).map((pos) => (
+                    <button
+                      key={pos}
+                      type="button"
+                      onClick={() => commitChange({ textPosition: pos })}
+                      aria-pressed={posterConfig.textPosition === pos}
+                      className={`flex-1 py-1.5 rounded-lg border text-[11px] capitalize ${
+                        posterConfig.textPosition === pos
+                          ? 'border-white bg-[#1E1E1C] text-white'
+                          : 'border-[#2E2E2C] text-[#8C8C88]'
+                      }`}
+                    >
+                      {pos}
+                    </button>
+                  ))}
+                </div>
+
+                <SliderField
+                  label="Margins"
+                  value={posterConfig.margins}
+                  min={0.04}
+                  max={0.16}
+                  step={0.01}
+                  display={`${Math.round(posterConfig.margins * 100)}%`}
+                  onChange={(v) => commitChange({ margins: v })}
+                />
+              </section>
+
+              {/* Motion */}
+              <section className="space-y-2.5">
+                <div className="text-[11px] uppercase tracking-[0.08em] text-[#8C8C88]">MOTION</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {MOTION_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => onGardenConfigChange({ motionPreset: preset.id })}
+                      aria-pressed={gardenConfig.motionPreset === preset.id}
+                      className={`text-left px-3 py-2 rounded-[10px] border transition-colors ${
+                        gardenConfig.motionPreset === preset.id
+                          ? 'border-white bg-[#1E1E1C]'
+                          : 'border-[#2E2E2C] hover:border-[#666662]'
+                      }`}
+                    >
+                      <div className="text-xs text-white">{preset.label}</div>
+                      <div className="text-[10px] text-[#8C8C88]">{preset.sub}</div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              {/* Palette & Background */}
+              <section className="space-y-2.5">
+                <div className="text-[11px] uppercase tracking-[0.08em] text-[#8C8C88]">PALETTE &amp; BACKGROUND</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {PALETTES.map((p, i) => (
+                    <button
+                      key={p.name}
+                      type="button"
+                      onClick={() => {
+                        onGardenConfigChange({
+                          paletteIdx: i,
+                          customBg: null,
+                          customFlower: null,
+                          customType: null,
+                        });
+                        commitChange({ bgColor: null });
+                      }}
+                      aria-pressed={gardenConfig.paletteIdx === i && !posterConfig.bgColor}
+                      className={`bg-[#111110] border rounded-xl p-1.5 pb-2 flex flex-col gap-1.5 text-left ${
+                        gardenConfig.paletteIdx === i && !posterConfig.bgColor
+                          ? 'border-white'
+                          : 'border-[#2E2E2C]'
+                      }`}
+                    >
+                      <div
+                        className="h-9 rounded-[7px] flex items-center justify-between px-2.5"
+                        style={{ backgroundColor: p.bg }}
+                      >
+                        <div className="flex items-center">
+                          <span className="w-4 h-4 rounded-full z-10" style={{ backgroundColor: p.flower }} />
+                          <span className="w-2.5 h-2.5 rounded-full -ml-1" style={{ backgroundColor: p.stem }} />
+                        </div>
+                        <span className="font-playfair font-semibold text-base" style={{ color: p.type }}>
+                          Aa
+                        </span>
+                      </div>
+                      <span className="px-1 text-[10px] text-[#CFCFC9]">{p.name}</span>
+                    </button>
+                  ))}
+                </div>
+                <ColorWell
+                  label="Custom background override"
+                  value={posterConfig.bgColor || pal.bg}
+                  onChange={(v) => commitChange({ bgColor: v })}
+                />
+              </section>
+            </>
+          )}
+
+          {subTab === 'layers' && (
+            <div className="space-y-5">
+              {/* Add Layer Actions */}
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={addTextLayer}
+                  className="py-2 px-2 rounded-xl border border-[#2E2E2C] hover:border-white text-[11px] inline-flex items-center justify-center gap-1"
+                >
+                  <Type className="w-3.5 h-3.5" /> + Text
+                </button>
+                <button
+                  type="button"
+                  onClick={addBotanicalLayer}
+                  className="py-2 px-2 rounded-xl border border-[#2E2E2C] hover:border-white text-[11px] inline-flex items-center justify-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /> + Bloom
+                </button>
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  className="py-2 px-2 rounded-xl border border-[#2E2E2C] hover:border-white text-[11px] inline-flex items-center justify-center gap-1"
+                >
+                  <ImagePlus className="w-3.5 h-3.5" /> + Photo
+                </button>
+              </div>
+
+              {/* Layer Stack (top-most first visually) */}
+              <div className="space-y-1.5">
+                {[...layers].reverse().map((l) => {
+                  const isSel = l.id === selectedLayer?.id;
+                  return (
+                    <div
+                      key={l.id}
+                      onClick={() => setSelectedLayerId(l.id)}
+                      className={`p-2.5 rounded-xl border cursor-pointer flex items-center justify-between gap-2 ${
+                        isSel ? 'border-white bg-[#1E1E1C]' : 'border-[#2E2E2C] bg-[#111110]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs text-white truncate">{l.name}</div>
+                        <div className="text-[10px] text-[#8C8C88] uppercase">{l.kind}</div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <button type="button" onClick={() => moveLayer(l.id, 1)} aria-label="Move layer up" className="p-1 text-[#8C8C88] hover:text-white">
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button type="button" onClick={() => moveLayer(l.id, -1)} aria-label="Move layer down" className="p-1 text-[#8C8C88] hover:text-white">
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button type="button" onClick={() => updateLayer(l.id, { visible: !l.visible })} aria-label="Toggle visibility" className="p-1 text-[#8C8C88] hover:text-white">
+                          {l.visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                        </button>
+                        <button type="button" onClick={() => updateLayer(l.id, { locked: !l.locked })} aria-label="Toggle lock" className="p-1 text-[#8C8C88] hover:text-white">
+                          {l.locked ? <Lock className="w-3.5 h-3.5 text-[#D9603A]" /> : <Unlock className="w-3.5 h-3.5" />}
+                        </button>
+                        <button type="button" onClick={() => duplicateLayer(l)} aria-label="Duplicate layer" className="p-1 text-[#8C8C88] hover:text-white">
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                        {layers.length > 1 && (
+                          <button type="button" onClick={() => deleteLayer(l.id)} aria-label="Delete layer" className="p-1 text-[#8C8C88] hover:text-[#E5989B]">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Selected Layer Properties */}
+              {selectedLayer && (
+                <div className="border-t border-[#262624] pt-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] uppercase tracking-[0.08em] text-[#8C8C88]">
+                      Layer Properties
+                    </span>
+                    {selectedLayer.locked && (
+                      <span className="text-[10px] text-[#D9603A]">Locked</span>
+                    )}
+                  </div>
+
+                  {!selectedLayer.locked && (
+                    <>
+                      <SliderField label="Position X" value={selectedLayer.x} min={-0.5} max={0.5} step={0.02} display={`${Math.round(selectedLayer.x * 100)}%`} onChange={(v) => updateLayer(selectedLayer.id, { x: v })} />
+                      <SliderField label="Position Y" value={selectedLayer.y} min={-0.5} max={0.5} step={0.02} display={`${Math.round(selectedLayer.y * 100)}%`} onChange={(v) => updateLayer(selectedLayer.id, { y: v })} />
+                      <SliderField label="Scale" value={selectedLayer.scale} min={0.3} max={2.5} step={0.05} display={`${Math.round(selectedLayer.scale * 100)}%`} onChange={(v) => updateLayer(selectedLayer.id, { scale: v })} />
+                      <SliderField label="Rotation" value={selectedLayer.rotation} min={-180} max={180} step={1} display={`${selectedLayer.rotation}°`} onChange={(v) => updateLayer(selectedLayer.id, { rotation: v })} />
+                      <SliderField label="Opacity" value={selectedLayer.opacity} min={0} max={1} step={0.05} display={`${Math.round(selectedLayer.opacity * 100)}%`} onChange={(v) => updateLayer(selectedLayer.id, { opacity: v })} />
+
+                      {selectedLayer.kind === 'text' && (
+                        <div className="space-y-3 pt-3 border-t border-[#262624]">
+                          <textarea
+                            rows={2}
+                            value={selectedLayer.text}
+                            onChange={(e) => updateLayer(selectedLayer.id, { text: e.target.value })}
+                            className="w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-xl px-3 py-2 text-white font-playfair text-base outline-none resize-none"
+                          />
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {(['playfair', 'instrument', 'mono'] as const).map((ff) => (
+                              <button
+                                key={ff}
+                                type="button"
+                                onClick={() => updateLayer(selectedLayer.id, { fontFamily: ff })}
+                                className={`py-1.5 rounded-lg border text-[10px] capitalize ${
+                                  selectedLayer.fontFamily === ff ? 'border-white bg-[#1E1E1C] text-white' : 'border-[#2E2E2C] text-[#8C8C88]'
+                                }`}
+                              >
+                                {ff}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {(['left', 'center', 'right'] as TextAlign[]).map((al) => (
+                              <button
+                                key={al}
+                                type="button"
+                                onClick={() => updateLayer(selectedLayer.id, { align: al })}
+                                className={`py-1.5 rounded-lg border text-[10px] capitalize ${
+                                  selectedLayer.align === al ? 'border-white bg-[#1E1E1C] text-white' : 'border-[#2E2E2C] text-[#8C8C88]'
+                                }`}
+                              >
+                                {al}
+                              </button>
+                            ))}
+                          </div>
+                          <SliderField label="Font size" value={selectedLayer.fontSize} min={16} max={180} step={2} display={`${selectedLayer.fontSize}px`} onChange={(v) => updateLayer(selectedLayer.id, { fontSize: v })} />
+                          <SliderField label="Line height" value={selectedLayer.lineHeight} min={0.9} max={2.2} step={0.05} display={selectedLayer.lineHeight.toFixed(2)} onChange={(v) => updateLayer(selectedLayer.id, { lineHeight: v })} />
+                          <SliderField label="Letter spacing" value={selectedLayer.letterSpacing} min={-0.05} max={0.3} step={0.01} display={`${selectedLayer.letterSpacing.toFixed(2)}em`} onChange={(v) => updateLayer(selectedLayer.id, { letterSpacing: v })} />
+                          <ColorWell label="Text color" value={selectedLayer.color || pal.type} onChange={(v) => updateLayer(selectedLayer.id, { color: v })} />
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {subTab === 'export' && (
+            <div className="space-y-4">
+              <div className="text-[11px] uppercase tracking-[0.08em] text-[#8C8C88]">
+                EXPORT · {dims.width} × {dims.height}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-[10px] text-[#8C8C88]">
+                  Resolution
+                  <select
+                    value={exportScale}
+                    onChange={(e) => setExportScale(Number(e.target.value))}
+                    className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2 py-1.5 text-white text-xs"
+                  >
+                    <option value={1}>1× ({dims.width}×{dims.height})</option>
+                    <option value={2}>2× ({dims.width * 2}×{dims.height * 2})</option>
+                  </select>
+                </label>
+                <label className="text-[10px] text-[#8C8C88]">
+                  JPEG Quality
+                  <select
+                    value={jpegQuality}
+                    onChange={(e) => setJpegQuality(Number(e.target.value))}
+                    className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2 py-1.5 text-white text-xs"
+                  >
+                    <option value={0.8}>80%</option>
+                    <option value={0.92}>92%</option>
+                    <option value={1}>100%</option>
+                  </select>
+                </label>
+                <label className="text-[10px] text-[#8C8C88]">
+                  FPS
+                  <select
+                    value={exportFps}
+                    onChange={(e) => setExportFps(Number(e.target.value))}
+                    className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2 py-1.5 text-white text-xs"
+                  >
+                    <option value={24}>24 fps</option>
+                    <option value={30}>30 fps</option>
+                    <option value={60}>60 fps</option>
+                  </select>
+                </label>
+                <label className="text-[10px] text-[#8C8C88]">
+                  Loop Duration
+                  <select
+                    value={gardenConfig.loopDurationMul}
+                    onChange={(e) => onGardenConfigChange({ loopDurationMul: Number(e.target.value) })}
+                    className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2 py-1.5 text-white text-xs"
+                  >
+                    <option value={0.5}>0.5×</option>
+                    <option value={1}>1.0×</option>
+                    <option value={1.5}>1.5×</option>
+                    <option value={2}>2.0×</option>
+                  </select>
+                </label>
+              </div>
+
+              <label className="text-[10px] text-[#8C8C88] block">
+                Video Bitrate
+                <select
+                  value={exportBitrate}
+                  onChange={(e) => setExportBitrate(Number(e.target.value))}
+                  className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2 py-1.5 text-white text-xs"
+                >
+                  <option value={8}>8 Mbps (Compact)</option>
+                  <option value={14}>14 Mbps (Standard)</option>
+                  <option value={24}>24 Mbps (Master)</option>
+                </select>
+              </label>
+
+              <label className="flex items-center justify-between text-[11px] text-[#CFCFC9] cursor-pointer">
+                <span>Transparent background (PNG / SVG / ZIP)</span>
+                <input
+                  type="checkbox"
+                  checked={transparentBg}
+                  onChange={(e) => setTransparentBg(e.target.checked)}
+                  className="accent-white w-4 h-4"
+                />
+              </label>
+
+              <div className="grid grid-cols-3 gap-2">
+                <button type="button" disabled={isExporting} onClick={() => runRasterExport('png')} className="py-2.5 rounded-full border border-[#2E2E2C] text-xs text-white hover:border-white disabled:opacity-50">
+                  PNG
+                </button>
+                <button type="button" disabled={isExporting} onClick={() => runRasterExport('jpeg')} className="py-2.5 rounded-full border border-[#2E2E2C] text-xs text-white hover:border-white disabled:opacity-50">
+                  JPEG
+                </button>
+                <button type="button" disabled={isExporting} onClick={runSvgExport} className="py-2.5 rounded-full border border-[#2E2E2C] text-xs text-white hover:border-white disabled:opacity-50">
+                  SVG
+                </button>
+              </div>
+
+              <button
+                type="button"
+                disabled={isExporting}
+                onClick={runVideoExport}
+                className="w-full py-3 px-3.5 rounded-full bg-white text-black font-medium text-xs hover:bg-white/90 disabled:opacity-60"
+              >
+                {progress ? `Rendering ${progress.cur}/${progress.total}…` : 'Export MP4 loop'}
+              </button>
+
+              <button
+                type="button"
+                disabled={isExporting}
+                onClick={runZipExport}
+                className="w-full py-2.5 px-3.5 rounded-full border border-[#2E2E2C] text-xs text-[#EDEDED] hover:border-white disabled:opacity-50"
+              >
+                PNG frames (.zip)
+              </button>
+
+              {isExporting && progress && (
+                <ExportProgressBar current={progress.cur} total={progress.total} onCancel={cancelExport} />
+              )}
+
+              <ErrorBanner message={errorMsg || null} onDismiss={() => setErrorMsg('')} />
+              <div className="min-h-[16px] text-[11px] text-[#8C8C88]" aria-live="polite">
+                {statusMsg}
+              </div>
+            </div>
+          )}
+        </div>
+      </aside>
+
+      {/* Right Stage */}
+      <main className="order-1 md:order-2 flex items-center justify-center p-6 pt-24 md:p-10 md:pt-24 lg:pt-20 overflow-hidden">
+        <div
+          className="relative border border-[#262624] shadow-2xl flex items-center justify-center"
+          style={{
+            backgroundColor: transparentBg ? 'transparent' : (posterConfig.bgColor || pal.bg),
+            backgroundImage: transparentBg
+              ? 'linear-gradient(45deg, #1b1b1a 25%, transparent 25%), linear-gradient(-45deg, #1b1b1a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #1b1b1a 75%), linear-gradient(-45deg, transparent 75%, #1b1b1a 75%)'
+              : undefined,
+            backgroundSize: transparentBg ? '20px 20px' : undefined,
+            backgroundPosition: transparentBg ? '0 0, 0 10px, 10px -10px, -10px 0px' : undefined,
+          }}
+        >
+          <canvas
+            ref={canvasRef}
+            width={dims.width}
+            height={dims.height}
+            className="block max-w-full max-h-[65vh] md:max-h-[calc(100vh-120px)] w-auto h-auto"
+          />
+        </div>
+      </main>
+    </div>
+  );
+}
