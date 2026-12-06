@@ -1056,7 +1056,7 @@ export function LetterbloomStudio({
       </div>
 
       {/* Top Navigation Chrome */}
-      <header className="fixed top-0 left-0 right-0 z-30 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-6 pt-3 sm:pt-4 pointer-events-none">
+      <header className="fixed top-0 left-0 right-0 z-30 flex flex-wrap items-center justify-between gap-y-2 gap-x-2 px-3 sm:px-6 pt-3 sm:pt-4 pointer-events-none">
         <div className="flex items-center gap-2.5 pointer-events-auto">
           <span
             className="text-[13px] sm:text-[15px] tracking-[0.04em]"
@@ -1078,10 +1078,12 @@ export function LetterbloomStudio({
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto max-w-full">
-          <nav
-            aria-label="Studio mode"
-            className="inline-flex items-center p-0.5 sm:p-1 gap-0.5 sm:gap-1 rounded-full border overflow-x-auto max-w-[calc(100vw-110px)] sm:max-w-none"
+        <nav
+          aria-label="Studio mode"
+          className="order-last sm:order-none w-full sm:w-auto flex justify-center pointer-events-auto"
+        >
+          <div
+            className="inline-flex items-center p-0.5 sm:p-1 gap-0.5 sm:gap-1 rounded-full border max-w-full"
             style={{
               backgroundColor: isTypeTab ? pal.bg : '#111110',
               borderColor: isTypeTab ? barLine : '#3A3A38',
@@ -1103,7 +1105,7 @@ export function LetterbloomStudio({
                   onClick={() => switchTab(id)}
                   aria-pressed={active}
                   aria-current={active ? 'page' : undefined}
-                  className="px-2 sm:px-4 py-1.5 rounded-full text-[10px] sm:text-[13px] tracking-[0.03em] leading-none transition-colors whitespace-nowrap"
+                  className="px-2.5 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-[13px] tracking-[0.03em] leading-none transition-colors whitespace-nowrap"
                   style={{
                     backgroundColor: active
                       ? isTypeTab
@@ -1123,7 +1125,10 @@ export function LetterbloomStudio({
                 </button>
               );
             })}
-          </nav>
+          </div>
+        </nav>
+
+        <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
 
           {isTypeTab && (
             <button
@@ -1211,7 +1216,7 @@ export function LetterbloomStudio({
 
           {/* Bottom Bar */}
           <div
-            className="fixed left-4 right-4 md:left-[26px] md:right-[20px] bottom-4 md:bottom-[34px] z-20 flex flex-wrap items-center justify-between gap-3 md:gap-4 text-[11px] md:text-[13px] tracking-[0.06em] pointer-events-none"
+            className="fixed left-3 right-3 md:left-[26px] md:right-[20px] bottom-3 md:bottom-[34px] pb-[env(safe-area-inset-bottom)] z-20 flex flex-wrap items-center justify-between gap-2 md:gap-4 text-[11px] md:text-[13px] tracking-[0.06em] pointer-events-none"
             style={{ color: pal.type }}
           >
             <div className="hidden sm:flex items-center flex-wrap gap-5 md:gap-[24px] opacity-85">
@@ -1221,9 +1226,9 @@ export function LetterbloomStudio({
               <span>enter clears</span>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between sm:justify-end w-full sm:w-auto gap-2 pointer-events-auto">
+            <div className="flex flex-wrap items-center justify-center sm:justify-end w-full sm:w-auto gap-2 pointer-events-auto">
               <div
-                className="inline-flex items-center border rounded-full px-1 sm:px-1.5 py-1 gap-1 sm:gap-1.5"
+                className="inline-flex flex-wrap items-center justify-center border rounded-full px-1.5 py-1 gap-1 sm:gap-1.5 max-w-full"
                 style={{ borderColor: barLine, backgroundColor: pal.bg }}
                 role="group"
                 aria-label="Color palette"
@@ -1262,7 +1267,7 @@ export function LetterbloomStudio({
                 })}
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5 max-w-full">
                 {(typedTextMirror.length > 0 || historyMeta.canUndo) && (
                   <button
                     type="button"

@@ -158,7 +158,7 @@ export function MyGardenView({
   const combinedError = actionError || storageError;
 
   return (
-    <div className="h-full overflow-y-auto bg-[#111110] text-[#EDEDED] px-6 md:px-10 pt-24 pb-16">
+    <div className="h-full overflow-y-auto bg-[#111110] text-[#EDEDED] px-4 sm:px-6 md:px-10 pt-28 sm:pt-24 pb-16">
       <div className="max-w-6xl mx-auto">
         <header className="flex flex-wrap items-end justify-between gap-4 mb-6">
           <div>

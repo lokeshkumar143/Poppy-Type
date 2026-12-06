@@ -135,7 +135,7 @@ export function DiscoverView({ onSelectSample }: DiscoverViewProps) {
   });
 
   return (
-    <div className="h-full overflow-y-auto bg-[#111110] text-[#EDEDED] px-6 md:px-10 pt-24 pb-16">
+    <div className="h-full overflow-y-auto bg-[#111110] text-[#EDEDED] px-4 sm:px-6 md:px-10 pt-28 sm:pt-24 pb-16">
       <div className="max-w-6xl mx-auto">
         <header className="mb-8 max-w-2xl">
           <p className="text-[11px] font-mono-ui uppercase tracking-[0.12em] text-[#8C8C88] mb-2">
