@@ -145,7 +145,7 @@ export function SettingsModal({
               Local Storage ({savedCount} saved)
             </h3>
             <p className="text-[11px] text-[#8C8C88] leading-relaxed">
-              All gardens, posters, and portraits are stored privately in your browser&apos;s IndexedDB. Nothing is sent to any server.
+              All gardens and posters are stored privately in your browser&apos;s IndexedDB. Nothing is sent to any server.
             </p>
             <button
               type="button"

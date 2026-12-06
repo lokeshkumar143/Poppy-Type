@@ -837,11 +837,22 @@ export function PosterStudio({
                     </button>
                   ))}
                 </div>
-                <ColorWell
-                  label="Custom background override"
-                  value={posterConfig.bgColor || pal.bg}
-                  onChange={(v) => commitChange({ bgColor: v })}
-                />
+                <div className="space-y-1.5">
+                  <ColorWell
+                    label="Custom background override"
+                    value={posterConfig.bgColor || pal.bg}
+                    onChange={(v) => commitChange({ bgColor: v })}
+                  />
+                  {posterConfig.bgColor && (
+                    <button
+                      type="button"
+                      onClick={() => commitChange({ bgColor: null })}
+                      className="text-[10px] text-[#8C8C88] hover:text-white underline underline-offset-2"
+                    >
+                      Reset to palette background
+                    </button>
+                  )}
+                </div>
               </section>
             </>
           )}

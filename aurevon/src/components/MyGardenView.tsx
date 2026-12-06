@@ -276,7 +276,7 @@ export function MyGardenView({
         ) : creations.length === 0 ? (
           <EmptyState
             title="Your garden library is empty"
-            description="Type a word in Letterbloom, design a poster, or create a Bloom Portrait, then click Save to store it locally in your browser (IndexedDB). No account required."
+            description="Type a word in Letterbloom or design a botanical poster, then click Save to store it locally in your browser (IndexedDB). No account required."
             action={
               <button
                 type="button"

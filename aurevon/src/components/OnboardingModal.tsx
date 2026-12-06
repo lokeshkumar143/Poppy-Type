@@ -29,7 +29,7 @@ const STEPS = [
   {
     num: '05',
     title: 'Save to My Garden',
-    desc: 'Bookmark any garden, portrait, or poster to your private IndexedDB library to reopen, rename, or duplicate later.',
+    desc: 'Bookmark any garden or poster to your private IndexedDB library to reopen, rename, or duplicate later.',
   },
   {
     num: '06',

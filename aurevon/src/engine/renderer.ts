@@ -9,6 +9,7 @@ import type {
   PollinatorKind,
   Stem,
 } from '../types/garden';
+import { isLightBg } from '../data/palettes';
 import { clamp, easeOutCubic, hash2, lerp, springScale } from './math';
 
 const FONT_SPEC = (size: number) => `600 ${size}px "Playfair Display", Georgia, serif`;
@@ -886,10 +887,11 @@ export function drawHoneyBee(
   });
   const wingSpread = 0.45 + 0.55 * open;
 
-  // Translucent fluttering wings
+  // Translucent fluttering wings (adapt to light/white vs dark backgrounds)
+  const wingFill = isLightBg(pal.bg) ? 'rgba(30,30,28,0.16)' : 'rgba(255,255,255,0.42)';
   [-1, 1].forEach((side) => {
     const w1 = toWorld(0.32 * s * side * wingSpread, -0.08 * s);
-    bk.fillStyle('rgba(255,255,255,0.42)');
+    bk.fillStyle(wingFill);
     bk.fillEllipse(w1.x, w1.y, 0.34 * s, 0.16 * s, tilt + side * 0.45 * wingSpread);
     const w2 = toWorld(0.22 * s * side * wingSpread, 0.12 * s);
     bk.fillEllipse(w2.x, w2.y, 0.22 * s, 0.11 * s, tilt + side * 0.75 * wingSpread);
@@ -942,10 +944,11 @@ export function drawDragonfly(
   });
   const wingSpread = 0.65 + 0.35 * open;
 
-  // 4 elongated shimmering wings
+  // 4 elongated shimmering wings (adapt to light/white vs dark backgrounds)
+  const dfWingFill = isLightBg(pal.bg) ? 'rgba(30,30,28,0.14)' : 'rgba(240,248,255,0.36)';
   [-1, 1].forEach((side) => {
     const fPos = toWorld(0.45 * s * side * wingSpread, -0.12 * s);
-    bk.fillStyle('rgba(240,248,255,0.36)');
+    bk.fillStyle(dfWingFill);
     bk.fillEllipse(fPos.x, fPos.y, 0.52 * s, 0.11 * s, tilt - side * 0.22);
 
     const bPos = toWorld(0.4 * s * side * wingSpread, 0.08 * s);
