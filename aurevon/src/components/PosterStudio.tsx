@@ -49,6 +49,7 @@ import type {
   PosterFormatId,
   PosterFrameStyle,
   PosterLayer,
+  PosterStampStyle,
   PosterTextLayer,
   TextAlign,
   TextPosition,
@@ -628,9 +629,10 @@ export function PosterStudio({
                 <div className="grid grid-cols-2 gap-2">
                   {POSTER_CREATIVE_PRESETS.map((pr) => {
                     const active =
-                      (posterConfig.backdropStyle ?? 'vignette') === pr.backdropStyle &&
+                      (posterConfig.backdropStyle ?? 'eclipse') === pr.backdropStyle &&
                       (posterConfig.frameStyle ?? 'hairline') === pr.frameStyle &&
-                      (posterConfig.ambientStyle ?? 'corners') === pr.ambientStyle;
+                      (posterConfig.ambientStyle ?? 'garland') === pr.ambientStyle &&
+                      (posterConfig.stampStyle ?? 'crest') === pr.stampStyle;
                     return (
                       <button
                         key={pr.id}
@@ -640,6 +642,7 @@ export function PosterStudio({
                             backdropStyle: pr.backdropStyle,
                             frameStyle: pr.frameStyle,
                             ambientStyle: pr.ambientStyle,
+                            stampStyle: pr.stampStyle,
                             showCaption: pr.showCaption,
                           })
                         }
@@ -657,21 +660,40 @@ export function PosterStudio({
                   })}
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <label className="text-[10px] text-[#8C8C88]">
                     Backdrop
                     <select
-                      value={posterConfig.backdropStyle ?? 'vignette'}
+                      value={posterConfig.backdropStyle ?? 'eclipse'}
                       onChange={(e) =>
                         commitChange({ backdropStyle: e.target.value as PosterBackdropStyle })
                       }
                       className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2 py-1.5 text-white text-[11px]"
                     >
-                      <option value="vignette">Vignette</option>
+                      <option value="eclipse">Eclipse Halo</option>
                       <option value="arch">Arch Mat</option>
                       <option value="glow">Aura Glow</option>
-                      <option value="paper">Paper</option>
+                      <option value="duotone">Duotone</option>
+                      <option value="paper">Archival Paper</option>
+                      <option value="vignette">Vignette</option>
                       <option value="solid">Solid</option>
+                    </select>
+                  </label>
+                  <label className="text-[10px] text-[#8C8C88]">
+                    Accents
+                    <select
+                      value={posterConfig.ambientStyle ?? 'garland'}
+                      onChange={(e) =>
+                        commitChange({ ambientStyle: e.target.value as PosterAmbientStyle })
+                      }
+                      className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2 py-1.5 text-white text-[11px]"
+                    >
+                      <option value="garland">Floral Garlands</option>
+                      <option value="meadow">Wild Meadow</option>
+                      <option value="corners">Corner Vines</option>
+                      <option value="constellation">Specimen Grid</option>
+                      <option value="petals">Drifting Petals</option>
+                      <option value="none">None</option>
                     </select>
                   </label>
                   <label className="text-[10px] text-[#8C8C88]">
@@ -684,22 +706,23 @@ export function PosterStudio({
                       className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2 py-1.5 text-white text-[11px]"
                     >
                       <option value="hairline">Hairline</option>
-                      <option value="editorial">Double</option>
+                      <option value="editorial">Double Rule</option>
                       <option value="ornate">Ornate</option>
                       <option value="none">None</option>
                     </select>
                   </label>
                   <label className="text-[10px] text-[#8C8C88]">
-                    Accents
+                    Botanical Seal
                     <select
-                      value={posterConfig.ambientStyle ?? 'corners'}
+                      value={posterConfig.stampStyle ?? 'crest'}
                       onChange={(e) =>
-                        commitChange({ ambientStyle: e.target.value as PosterAmbientStyle })
+                        commitChange({ stampStyle: e.target.value as PosterStampStyle })
                       }
                       className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2 py-1.5 text-white text-[11px]"
                     >
-                      <option value="corners">Sprigs</option>
-                      <option value="petals">Petals</option>
+                      <option value="crest">Botanical Crest</option>
+                      <option value="wax">Wax Seal</option>
+                      <option value="compass">Compass Mark</option>
                       <option value="none">None</option>
                     </select>
                   </label>

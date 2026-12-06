@@ -55,6 +55,7 @@ function SampleCard({
         backdropStyle: 'solid',
         frameStyle: 'none',
         ambientStyle: 'none',
+        stampStyle: 'none',
         showCaption: false,
       };
       const garden = rebuildPosterGarden(pCfg, cfg);

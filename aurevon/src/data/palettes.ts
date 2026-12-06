@@ -9,6 +9,7 @@ import type {
   PosterConfig,
   PosterFormatId,
   PosterFrameStyle,
+  PosterStampStyle,
 } from '../types/garden';
 
 export const PALETTES: Palette[] = [
@@ -266,45 +267,60 @@ export interface PosterCreativePreset {
   backdropStyle: PosterBackdropStyle;
   frameStyle: PosterFrameStyle;
   ambientStyle: PosterAmbientStyle;
+  stampStyle: PosterStampStyle;
   showCaption: boolean;
 }
 
 export const POSTER_CREATIVE_PRESETS: PosterCreativePreset[] = [
   {
-    id: 'gallery',
-    label: 'Gallery Mat',
-    description: 'Arch backdrop, double rule, corner sprigs',
-    backdropStyle: 'arch',
-    frameStyle: 'editorial',
-    ambientStyle: 'corners',
+    id: 'eclipse',
+    label: 'Botanical Eclipse',
+    description: 'Luminous halo, floral garlands, crest seal',
+    backdropStyle: 'eclipse',
+    frameStyle: 'hairline',
+    ambientStyle: 'garland',
+    stampStyle: 'crest',
     showCaption: true,
   },
   {
-    id: 'nocturne',
-    label: 'Nocturne Glow',
-    description: 'Floral aura, hairline frame, drifting petals',
+    id: 'meadow',
+    label: 'Wild Meadow',
+    description: 'Floral aura, rooted wildflowers, wax seal',
     backdropStyle: 'glow',
-    frameStyle: 'hairline',
-    ambientStyle: 'petals',
+    frameStyle: 'none',
+    ambientStyle: 'meadow',
+    stampStyle: 'wax',
+    showCaption: true,
+  },
+  {
+    id: 'gallery',
+    label: 'Gallery Mat',
+    description: 'Arch mat, double rule, corner vines',
+    backdropStyle: 'arch',
+    frameStyle: 'editorial',
+    ambientStyle: 'corners',
+    stampStyle: 'crest',
     showCaption: true,
   },
   {
     id: 'herbarium',
     label: 'Herbarium',
-    description: 'Archival paper, ornate corners, study footer',
+    description: 'Archival paper, specimen grid, compass',
     backdropStyle: 'paper',
     frameStyle: 'ornate',
-    ambientStyle: 'corners',
+    ambientStyle: 'constellation',
+    stampStyle: 'compass',
     showCaption: true,
   },
   {
-    id: 'spotlight',
-    label: 'Spotlight',
-    description: 'Soft vignette, hairline border, petals',
-    backdropStyle: 'vignette',
+    id: 'nocturne',
+    label: 'Nocturne Glow',
+    description: 'Duotone night, drifting petals, hairline',
+    backdropStyle: 'duotone',
     frameStyle: 'hairline',
     ambientStyle: 'petals',
-    showCaption: false,
+    stampStyle: 'none',
+    showCaption: true,
   },
   {
     id: 'minimal',
@@ -313,6 +329,7 @@ export const POSTER_CREATIVE_PRESETS: PosterCreativePreset[] = [
     backdropStyle: 'solid',
     frameStyle: 'none',
     ambientStyle: 'none',
+    stampStyle: 'none',
     showCaption: false,
   },
 ];
@@ -326,9 +343,10 @@ export const DEFAULT_POSTER_CONFIG: PosterConfig = {
   margins: 0.06,
   textPosition: 'center',
   bgColor: null,
-  backdropStyle: 'vignette',
+  backdropStyle: 'eclipse',
   frameStyle: 'hairline',
-  ambientStyle: 'corners',
+  ambientStyle: 'garland',
+  stampStyle: 'crest',
   showCaption: true,
   captionText: '',
   layers: [

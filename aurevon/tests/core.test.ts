@@ -150,10 +150,11 @@ test('poster default config has valid botanical layer', () => {
 });
 
 test('poster creative presets cover all backdrop, frame, and ambient styles', () => {
-  assert.equal(POSTER_CREATIVE_PRESETS.length, 5);
-  assert.equal(DEFAULT_POSTER_CONFIG.backdropStyle, 'vignette');
+  assert.equal(POSTER_CREATIVE_PRESETS.length, 6);
+  assert.equal(DEFAULT_POSTER_CONFIG.backdropStyle, 'eclipse');
   assert.equal(DEFAULT_POSTER_CONFIG.frameStyle, 'hairline');
-  assert.equal(DEFAULT_POSTER_CONFIG.ambientStyle, 'corners');
+  assert.equal(DEFAULT_POSTER_CONFIG.ambientStyle, 'garland');
+  assert.equal(DEFAULT_POSTER_CONFIG.stampStyle, 'crest');
 });
 
 test('flower species and discover templates are complete and valid', () => {

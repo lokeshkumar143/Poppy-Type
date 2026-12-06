@@ -619,7 +619,90 @@ function drawPosterBackdrop(
       bk.fillStyle(hexToRgba(pal.type, 0.025));
       bk.fillRect(0, 0, W, H);
     }
+    return;
   }
+
+  if (style === 'eclipse') {
+    const unit = Math.min(W, H);
+    const cy =
+      posterConfig.textPosition === 'top'
+        ? H * 0.36
+        : posterConfig.textPosition === 'bottom'
+          ? H * 0.64
+          : H * 0.48;
+    const rMain = unit * 0.31;
+    if (!bk.isSvg && bk.ctx) {
+      const c = bk.ctx;
+      c.save();
+      const aura = c.createRadialGradient(W * 0.5, cy, rMain * 0.5, W * 0.5, cy, rMain * 1.65);
+      aura.addColorStop(0, hexToRgba(pal.flower, light ? 0.18 : 0.16));
+      aura.addColorStop(0.55, hexToRgba(pal.stem, light ? 0.08 : 0.07));
+      aura.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = aura;
+      c.fillRect(0, 0, W, H);
+
+      const disc = c.createRadialGradient(W * 0.5, cy - rMain * 0.1, 0, W * 0.5, cy, rMain);
+      disc.addColorStop(0, hexToRgba(pal.type, light ? 0.06 : 0.09));
+      disc.addColorStop(0.85, hexToRgba(pal.flower, light ? 0.05 : 0.06));
+      disc.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = disc;
+      c.beginPath();
+      c.arc(W * 0.5, cy, rMain, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    } else {
+      bk.fillStyle(hexToRgba(pal.flower, 0.09));
+      bk.fillCircle(W * 0.5, cy, rMain);
+    }
+    const ringPts: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i <= 48; i++) {
+      const th = (i / 48) * Math.PI * 2;
+      ringPts.push({ x: W * 0.5 + Math.cos(th) * rMain * 1.08, y: cy + Math.sin(th) * rMain * 1.08 });
+    }
+    bk.strokeStyle(hexToRgba(pal.type, 0.16), Math.max(1, unit * 0.0014));
+    bk.strokePolyline(ringPts);
+    return;
+  }
+
+  if (style === 'duotone') {
+    if (!bk.isSvg && bk.ctx) {
+      const c = bk.ctx;
+      c.save();
+      const grad = c.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, hexToRgba(pal.flower, light ? 0.1 : 0.09));
+      grad.addColorStop(0.48, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, hexToRgba(pal.stem, light ? 0.12 : 0.12));
+      c.fillStyle = grad;
+      c.fillRect(0, 0, W, H);
+      c.restore();
+    } else {
+      bk.fillStyle(hexToRgba(pal.flower, 0.06));
+      bk.fillRect(0, 0, W, H * 0.5);
+      bk.fillStyle(hexToRgba(pal.stem, 0.07));
+      bk.fillRect(0, H * 0.5, W, H * 0.5);
+    }
+  }
+}
+
+function drawStylizedBloom(
+  bk: RenderBackend,
+  x: number,
+  y: number,
+  r: number,
+  rot: number,
+  pal: Palette,
+  alpha = 0.82
+) {
+  const petals = 5;
+  for (let i = 0; i < petals; i++) {
+    const th = rot + (i / petals) * Math.PI * 2;
+    const px = x + Math.cos(th) * r * 0.56;
+    const py = y + Math.sin(th) * r * 0.56;
+    bk.fillStyle(hexToRgba(pal.flower, alpha));
+    bk.fillEllipse(px, py, r * 0.52, r * 0.36, th);
+  }
+  bk.fillStyle(hexToRgba(pal.core, Math.min(1, alpha + 0.1)));
+  bk.fillCircle(x, y, Math.max(1.5, r * 0.24));
 }
 
 function drawPosterAmbient(
@@ -654,40 +737,201 @@ function drawPosterAmbient(
 
   if (mode === 'corners') {
     const pad = Math.max(22, unit * (posterConfig.margins + 0.015));
-    const reach = unit * 0.11;
+    const reach = unit * 0.16;
     const corners = [
       { x: pad, y: pad, sx: 1, sy: 1 },
       { x: W - pad, y: pad, sx: -1, sy: 1 },
       { x: pad, y: H - pad, sx: 1, sy: -1 },
       { x: W - pad, y: H - pad, sx: -1, sy: -1 },
     ];
-    const lineW = Math.max(1, unit * 0.0016);
+    const lineW = Math.max(1, unit * 0.0018);
     corners.forEach((cn, idx) => {
-      const sway = isReduced ? 0 : Math.sin(tMs * 0.0015 + idx) * unit * 0.003;
+      const sway = isReduced ? 0 : Math.sin(tMs * 0.0015 + idx) * unit * 0.004;
       const stemPts = [
-        { x: cn.x, y: cn.y + cn.sy * reach * 0.75 },
-        { x: cn.x + cn.sx * reach * 0.18, y: cn.y + cn.sy * reach * 0.25 },
-        { x: cn.x + cn.sx * reach * 0.72 + sway, y: cn.y + cn.sy * reach * 0.06 },
+        { x: cn.x, y: cn.y + cn.sy * reach * 0.92 },
+        { x: cn.x + cn.sx * reach * 0.12, y: cn.y + cn.sy * reach * 0.42 },
+        { x: cn.x + cn.sx * reach * 0.38, y: cn.y + cn.sy * reach * 0.18 },
+        { x: cn.x + cn.sx * reach * 0.88 + sway, y: cn.y + cn.sy * reach * 0.05 },
       ];
-      bk.strokeStyle(hexToRgba(pal.stem, 0.55), lineW);
+      bk.strokeStyle(hexToRgba(pal.stem, 0.65), lineW);
       bk.strokePolyline(stemPts);
 
-      // Tiny accent bud & leaves
-      bk.fillStyle(hexToRgba(pal.flower, 0.75));
-      bk.fillCircle(
-        cn.x + cn.sx * reach * 0.72 + sway,
-        cn.y + cn.sy * reach * 0.06,
-        Math.max(2.5, unit * 0.0065)
-      );
-      bk.fillStyle(hexToRgba(pal.stem, 0.5));
-      bk.fillEllipse(
-        cn.x + cn.sx * reach * 0.24,
-        cn.y + cn.sy * reach * 0.22,
-        unit * 0.009,
-        unit * 0.004,
-        cn.sx * cn.sy * 0.7
+      // Multi-leaf spray + stylized bloom at tip
+      [0.32, 0.58].forEach((u, lIdx) => {
+        const lx = cn.x + cn.sx * reach * u;
+        const ly = cn.y + cn.sy * reach * (1 - u) * 0.65;
+        bk.fillStyle(hexToRgba(pal.stem, 0.55));
+        bk.fillEllipse(lx, ly, unit * 0.014, unit * 0.0055, cn.sx * cn.sy * (lIdx === 0 ? 0.65 : -0.45));
+      });
+      drawStylizedBloom(
+        bk,
+        cn.x + cn.sx * reach * 0.88 + sway,
+        cn.y + cn.sy * reach * 0.05,
+        Math.max(5, unit * 0.016),
+        idx * 0.7,
+        pal,
+        0.78
       );
     });
+    return;
+  }
+
+  if (mode === 'garland') {
+    const padX = Math.max(28, W * (posterConfig.margins + 0.05));
+    const spanW = W - padX * 2;
+    const lineW = Math.max(1.2, unit * 0.0018);
+    const bands = [
+      { yBase: H * 0.14, curve: unit * 0.055, dir: 1 },
+      { yBase: H * 0.86, curve: unit * 0.055, dir: -1 },
+    ];
+    bands.forEach((b, bIdx) => {
+      const pts: Array<{ x: number; y: number }> = [];
+      for (let i = 0; i <= 24; i++) {
+        const u = i / 24;
+        const x = padX + u * spanW;
+        const sway = isReduced ? 0 : Math.sin(tMs * 0.0012 + u * 4 + bIdx) * unit * 0.004;
+        const y = b.yBase + Math.sin(u * Math.PI) * b.curve * b.dir + sway;
+        pts.push({ x, y });
+      }
+      bk.strokeStyle(hexToRgba(pal.stem, 0.62), lineW);
+      bk.strokePolyline(pts);
+
+      for (let i = 2; i <= 22; i += 4) {
+        const p = pts[i];
+        const ang = (i % 8 === 2 ? 0.55 : -0.55) * b.dir;
+        bk.fillStyle(hexToRgba(pal.stem, 0.52));
+        bk.fillEllipse(p.x, p.y + b.dir * unit * 0.008, unit * 0.013, unit * 0.005, ang);
+      }
+      [4, 12, 20].forEach((idx, fIdx) => {
+        const p = pts[idx];
+        const rBloom = unit * (fIdx === 1 ? 0.022 : 0.015);
+        drawStylizedBloom(bk, p.x, p.y, rBloom, fIdx * 0.9 + bIdx, pal, 0.82);
+      });
+    });
+    return;
+  }
+
+  if (mode === 'meadow') {
+    const stemCount = 9;
+    const baseY = H - Math.max(18, unit * posterConfig.margins * 0.5);
+    const lineW = Math.max(1.2, unit * 0.0018);
+    for (let i = 0; i < stemCount; i++) {
+      const u = (i + 0.5) / stemCount;
+      const x0 = W * (0.1 + u * 0.8) + (r() - 0.5) * W * 0.04;
+      const h = H * (0.1 + r() * 0.14);
+      const lean = (r() - 0.5) * unit * 0.08;
+      const sway = isReduced ? 0 : Math.sin(tMs * 0.0014 + i * 0.9) * unit * 0.008;
+      const tipX = x0 + lean + sway;
+      const tipY = baseY - h;
+      bk.strokeStyle(hexToRgba(pal.stem, 0.66), lineW);
+      bk.strokePolyline([
+        { x: x0, y: baseY },
+        { x: x0 + lean * 0.45 + sway * 0.4, y: baseY - h * 0.55 },
+        { x: tipX, y: tipY },
+      ]);
+      bk.fillStyle(hexToRgba(pal.stem, 0.55));
+      bk.fillEllipse(
+        x0 + lean * 0.45,
+        baseY - h * 0.48,
+        unit * 0.015,
+        unit * 0.0055,
+        i % 2 === 0 ? 0.6 : -0.6
+      );
+      drawStylizedBloom(bk, tipX, tipY, unit * (0.014 + r() * 0.01), i * 0.7, pal, 0.84);
+    }
+    return;
+  }
+
+  if (mode === 'constellation') {
+    const pad = Math.max(24, unit * (posterConfig.margins + 0.03));
+    const lineW = Math.max(0.8, unit * 0.001);
+    bk.strokeStyle(hexToRgba(pal.type, 0.1), lineW);
+    bk.strokePolyline([
+      { x: W * 0.5, y: pad },
+      { x: W * 0.5, y: H - pad },
+    ]);
+    bk.strokePolyline([
+      { x: pad, y: H * 0.5 },
+      { x: W - pad, y: H * 0.5 },
+    ]);
+    for (let i = 0; i < 18; i++) {
+      const px = (0.12 + r() * 0.76) * W;
+      const py = (0.1 + r() * 0.8) * H;
+      const rad = unit * (0.002 + r() * 0.004);
+      bk.fillStyle(hexToRgba(i % 2 === 0 ? pal.flower : pal.type, 0.25 + r() * 0.25));
+      bk.fillCircle(px, py, rad);
+    }
+  }
+}
+
+function drawPosterStamp(
+  bk: RenderBackend,
+  posterConfig: PosterConfig,
+  pal: Palette,
+  W: number,
+  H: number
+) {
+  const stamp = posterConfig.stampStyle ?? 'none';
+  if (stamp === 'none') return;
+  const unit = Math.min(W, H);
+  const r = Math.max(12, unit * 0.024);
+  const cx = W * 0.5;
+  const cy =
+    stamp === 'crest'
+      ? Math.max(44, unit * (posterConfig.margins + 0.055))
+      : H - Math.max(54, unit * (posterConfig.margins + 0.065));
+  const strokeW = Math.max(1, unit * 0.0014);
+
+  if (stamp === 'crest') {
+    const ring: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i <= 28; i++) {
+      const th = (i / 28) * Math.PI * 2;
+      ring.push({ x: cx + Math.cos(th) * r, y: cy + Math.sin(th) * r });
+    }
+    bk.strokeStyle(hexToRgba(pal.type, 0.35), strokeW);
+    bk.strokePolyline(ring);
+    bk.fillStyle(hexToRgba(pal.stem, 0.65));
+    bk.fillEllipse(cx - r * 0.25, cy, r * 0.35, r * 0.16, -0.5);
+    bk.fillEllipse(cx + r * 0.25, cy, r * 0.35, r * 0.16, 0.5);
+    bk.fillStyle(hexToRgba(pal.flower, 0.82));
+    bk.fillCircle(cx, cy - r * 0.15, r * 0.2);
+    return;
+  }
+
+  if (stamp === 'wax') {
+    const pts: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i < 20; i++) {
+      const th = (i / 20) * Math.PI * 2;
+      const rad = r * (0.9 + 0.12 * Math.sin(7 * th));
+      pts.push({ x: cx + Math.cos(th) * rad, y: cy + Math.sin(th) * rad });
+    }
+    bk.fillStyle(hexToRgba(pal.flower, 0.72));
+    bk.fillSmoothClosed(pts);
+    bk.strokeStyle(hexToRgba(pal.type, 0.3), strokeW);
+    bk.strokePolyline([...pts, pts[0]]);
+    bk.fillStyle(hexToRgba(pal.core, 0.85));
+    bk.fillCircle(cx, cy, r * 0.28);
+    return;
+  }
+
+  if (stamp === 'compass') {
+    bk.strokeStyle(hexToRgba(pal.type, 0.32), strokeW);
+    bk.strokePolyline([
+      { x: cx - r * 1.2, y: cy },
+      { x: cx + r * 1.2, y: cy },
+    ]);
+    bk.strokePolyline([
+      { x: cx, y: cy - r * 1.2 },
+      { x: cx, y: cy + r * 1.2 },
+    ]);
+    const ring: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i <= 24; i++) {
+      const th = (i / 24) * Math.PI * 2;
+      ring.push({ x: cx + Math.cos(th) * r * 0.65, y: cy + Math.sin(th) * r * 0.65 });
+    }
+    bk.strokePolyline(ring);
+    bk.fillStyle(hexToRgba(pal.flower, 0.75));
+    bk.fillCircle(cx, cy, r * 0.18);
   }
 }
 
@@ -854,5 +1098,6 @@ export function renderPosterComposition(
   });
 
   drawPosterFrame(bk, posterConfig, pal, W, H);
+  drawPosterStamp(bk, posterConfig, pal, W, H);
   drawPosterCaption(bk, posterConfig, pal, W, H);
 }

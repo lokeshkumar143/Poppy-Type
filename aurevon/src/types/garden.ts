@@ -102,9 +102,17 @@ export interface PosterTextLayer extends PosterLayerBase {
 
 export type PosterLayer = PosterBotanicalLayer | PosterTextLayer;
 
-export type PosterBackdropStyle = 'solid' | 'vignette' | 'arch' | 'glow' | 'paper';
+export type PosterBackdropStyle =
+  | 'solid'
+  | 'vignette'
+  | 'arch'
+  | 'glow'
+  | 'paper'
+  | 'eclipse'
+  | 'duotone';
 export type PosterFrameStyle = 'none' | 'hairline' | 'editorial' | 'ornate';
-export type PosterAmbientStyle = 'none' | 'petals' | 'corners';
+export type PosterAmbientStyle = 'none' | 'petals' | 'corners' | 'garland' | 'meadow' | 'constellation';
+export type PosterStampStyle = 'none' | 'crest' | 'wax' | 'compass';
 
 export interface PosterConfig {
   words: string;
@@ -118,6 +126,7 @@ export interface PosterConfig {
   backdropStyle?: PosterBackdropStyle;
   frameStyle?: PosterFrameStyle;
   ambientStyle?: PosterAmbientStyle;
+  stampStyle?: PosterStampStyle;
   showCaption?: boolean;
   captionText?: string;
   layers: PosterLayer[];
