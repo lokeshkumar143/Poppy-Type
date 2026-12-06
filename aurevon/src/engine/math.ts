@@ -37,3 +37,23 @@ export function springScale(tSec: number, freq: number, damp: number): number {
   if (tSec > 3.5) return 1;
   return 1 - Math.exp(-damp * tSec) * Math.cos(freq * tSec);
 }
+
+export function computePhotoDrawSize(
+  imgW: number,
+  imgH: number,
+  W: number,
+  H: number,
+  fitMode: 'cover' | 'contain' | 'fill',
+  scale: number
+): { dw: number; dh: number } {
+  const safeW = Math.max(1, imgW);
+  const safeH = Math.max(1, imgH);
+  if (fitMode === 'fill') {
+    return { dw: W * scale, dh: H * scale };
+  }
+  const sc =
+    fitMode === 'contain'
+      ? Math.min(W / safeW, H / safeH) * scale
+      : Math.max(W / safeW, H / safeH) * scale;
+  return { dw: safeW * sc, dh: safeH * sc };
+}

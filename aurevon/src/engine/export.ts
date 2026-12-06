@@ -3,7 +3,6 @@ import type { GardenConfig, PosterConfig } from '../types/garden';
 import {
   getPosterDimensions,
   getPresetDuration,
-  hasVisiblePhotoLayer,
   type PosterGardenData,
   renderPosterComposition,
   renderPosterFrame,
@@ -268,17 +267,15 @@ export function exportPosterCompositionSvg(
   posterConfig: PosterConfig,
   gardenConfig: GardenConfig,
   tMs: number,
-  options: { transparentBg?: boolean }
+  options: { transparentBg?: boolean; photoCache?: Map<string, HTMLImageElement> }
 ): Blob {
-  if (hasVisiblePhotoLayer(posterConfig)) {
-    throw new Error('SVG export is unavailable while a raster Photo layer is visible. Hide the photo layer or export PNG/JPEG.');
-  }
   const dims = getPosterDimensions(posterConfig);
   const pal = resolvePalette(gardenConfig);
   const bg = posterConfig.bgColor || pal.bg;
   const svgBk = createSvgBackend(dims.width, dims.height, options.transparentBg ? null : bg);
   renderPosterComposition(svgBk, posterConfig, gardenConfig, tMs, {
     transparentBg: options.transparentBg,
+    photoCache: options.photoCache,
   });
   const blob = validateBlob(
     new Blob([svgBk.toSvgString()], { type: 'image/svg+xml;charset=utf-8' }),

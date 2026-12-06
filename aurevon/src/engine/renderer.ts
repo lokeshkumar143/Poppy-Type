@@ -4,6 +4,8 @@ import type {
   GardenBgStyle,
   LetterNode,
   Palette,
+  PhotoBlendMode,
+  PhotoMaskShape,
   PlantedPoppy,
   Point,
   Stem,
@@ -23,6 +25,18 @@ export interface RenderBackend {
   fillEllipse(x: number, y: number, rx: number, ry: number, rot?: number): void;
   fillRect(x: number, y: number, w: number, h: number): void;
   drawLetter(ch: string, x: number, y: number, size: number, color: string): void;
+  drawPhoto?(opts: {
+    href: string;
+    cx: number;
+    cy: number;
+    dw: number;
+    dh: number;
+    rotationDeg: number;
+    opacity: number;
+    blendMode: PhotoBlendMode;
+    feather: number;
+    maskShape: PhotoMaskShape;
+  }): void;
 }
 
 export function createCanvasBackend(c: CanvasRenderingContext2D): RenderBackend {
@@ -97,7 +111,9 @@ export function createCanvasBackend(c: CanvasRenderingContext2D): RenderBackend 
 }
 
 export function createSvgBackend(W: number, H: number, bg: string | null) {
+  const defs: string[] = [];
   const els: string[] = [];
+  let maskSeq = 0;
   if (bg) {
     els.push(`<rect width="${W}" height="${H}" fill="${bg}"/>`);
   }
@@ -164,8 +180,60 @@ export function createSvgBackend(W: number, H: number, bg: string | null) {
         `<text x="${fmt(x)}" y="${fmt(y)}" font-family="'Playfair Display', Georgia, serif" font-weight="600" font-size="${fmt(size)}" text-anchor="middle" fill="${color}">${esc}</text>`
       );
     },
+    drawPhoto({ href, cx, cy, dw, dh, rotationDeg, opacity, blendMode, feather, maskShape }) {
+      const escHref = href.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+      const x = -dw * 0.5;
+      const y = -dh * 0.5;
+      const mixMap: Record<PhotoBlendMode, string> = {
+        'source-over': 'normal',
+        multiply: 'multiply',
+        screen: 'screen',
+        overlay: 'overlay',
+        'soft-light': 'soft-light',
+        darken: 'darken',
+        lighten: 'lighten',
+      };
+      const mix = mixMap[blendMode] || 'normal';
+      const f = clamp(feather, 0, 1);
+      const id = ++maskSeq;
+      const maskId = `photo-mask-${id}`;
+      const gradId = `photo-grad-${id}`;
+
+      if (maskShape === 'radial' || maskShape === 'oval') {
+        const innerStop = Math.max(0, Math.round((1 - f) * 85));
+        const ry = maskShape === 'oval' ? '50%' : `${fmt(Math.min(100, (dw / Math.max(1, dh)) * 50))}%`;
+        defs.push(
+          `<radialGradient id="${gradId}" cx="50%" cy="50%" r="50%" fx="50%" fy="50%"><stop offset="${innerStop}%" stop-color="#fff"/><stop offset="100%" stop-color="${f > 0.02 ? '#000' : '#fff'}"/></radialGradient>`,
+          `<mask id="${maskId}"><ellipse cx="0" cy="0" rx="${fmt(dw * 0.5)}" ry="${fmt(dh * 0.5)}" fill="url(#${gradId})"/></mask>`
+        );
+        void ry;
+      } else if (maskShape === 'arch') {
+        const rx = dw * 0.5;
+        const topY = -dh * 0.5;
+        const botY = dh * 0.5;
+        const archR = Math.min(rx, dh * 0.45);
+        const d = `M ${fmt(-rx)} ${fmt(botY)} L ${fmt(-rx)} ${fmt(topY + archR)} A ${fmt(rx)} ${fmt(archR)} 0 0 1 ${fmt(rx)} ${fmt(topY + archR)} L ${fmt(rx)} ${fmt(botY)} Z`;
+        const innerStop = Math.max(0, Math.round((1 - f) * 85));
+        defs.push(
+          `<radialGradient id="${gradId}" cx="50%" cy="50%" r="52%"><stop offset="${innerStop}%" stop-color="#fff"/><stop offset="100%" stop-color="${f > 0.02 ? '#000' : '#fff'}"/></radialGradient>`,
+          `<mask id="${maskId}"><path d="${d}" fill="url(#${gradId})"/></mask>`
+        );
+      } else {
+        const innerStop = Math.max(0, Math.round((1 - f) * 88));
+        defs.push(
+          `<radialGradient id="${gradId}" cx="50%" cy="50%" r="56%"><stop offset="${innerStop}%" stop-color="#fff"/><stop offset="100%" stop-color="${f > 0.02 ? '#000' : '#fff'}"/></radialGradient>`,
+          `<mask id="${maskId}"><rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(dw)}" height="${fmt(dh)}" fill="url(#${gradId})"/></mask>`
+        );
+      }
+
+      const tr = `translate(${fmt(cx)} ${fmt(cy)})${rotationDeg !== 0 ? ` rotate(${fmt(rotationDeg)})` : ''}`;
+      els.push(
+        `<g transform="${tr}" style="mix-blend-mode:${mix};opacity:${fmt(clamp(opacity, 0, 1))}"><image href="${escHref}" x="${fmt(x)}" y="${fmt(y)}" width="${fmt(dw)}" height="${fmt(dh)}" preserveAspectRatio="none" mask="url(#${maskId})"/></g>`
+      );
+    },
     toSvgString() {
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">\n${els.join('\n')}\n</svg>`;
+      const defsBlock = defs.length > 0 ? `<defs>\n${defs.join('\n')}\n</defs>\n` : '';
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">\n${defsBlock}${els.join('\n')}\n</svg>`;
     },
   };
   return backend;

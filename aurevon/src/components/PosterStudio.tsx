@@ -20,6 +20,7 @@ import {
 import {
   DEFAULT_POSTER_CONFIG,
   FLOWER_SPECIES,
+  isLightBg,
   MOTION_PRESETS,
   PALETTES,
   POSTER_FORMATS,
@@ -43,6 +44,9 @@ import { createCanvasBackend } from '../engine/renderer';
 import { useDocumentVisibility } from '../state/useDocumentVisibility';
 import type {
   GardenConfig,
+  PhotoBlendMode,
+  PhotoFitMode,
+  PhotoMaskShape,
   PosterConfig,
   PosterFormatId,
   PosterLayer,
@@ -92,6 +96,7 @@ export function PosterStudio({
   const [progress, setProgress] = useState<{ cur: number; total: number } | null>(null);
   const [statusMsg, setStatusMsg] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string>('');
+  const [photoLoadedTick, setPhotoLoadedTick] = useState<number>(0);
   const isVisible = useDocumentVisibility();
 
   const dims = useMemo(() => getPosterDimensions(posterConfig), [posterConfig]);
@@ -126,6 +131,7 @@ export function PosterStudio({
     layers.forEach((l) => {
       if (l.kind === 'photo' && !photoCacheRef.current.has(l.imageDataUrl)) {
         const img = new Image();
+        img.onload = () => setPhotoLoadedTick((t) => t + 1);
         img.src = l.imageDataUrl;
         photoCacheRef.current.set(l.imageDataUrl, img);
       }
@@ -170,7 +176,7 @@ export function PosterStudio({
     };
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
-  }, [posterConfig, gardenConfig, transparentBg, isVisible]);
+  }, [posterConfig, gardenConfig, transparentBg, isVisible, photoLoadedTick]);
 
   const commitChange = (patch: Partial<PosterConfig>) => {
     setUndoStack((prev) => [...prev.slice(-29), posterConfig]);
@@ -289,21 +295,53 @@ export function PosterStudio({
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        const pLayer: PosterLayer = {
-          id: `layer-photo-${Date.now()}`,
-          name: file.name.slice(0, 18) || 'Photo Layer',
-          kind: 'photo',
-          visible: true,
-          locked: false,
-          x: 0,
-          y: 0,
-          scale: 1,
-          rotation: 0,
-          opacity: 0.75,
-          imageDataUrl: reader.result,
+        const dataUrl = reader.result;
+        const probe = new Image();
+        const finalize = (naturalWidth?: number, naturalHeight?: number) => {
+          const defaultBlend: PhotoBlendMode = isLightBg(posterConfig.bgColor || pal.bg)
+            ? 'multiply'
+            : 'screen';
+          const pLayer: PosterLayer = {
+            id: `layer-photo-${Date.now()}`,
+            name: file.name.replace(/\.[^.]+$/, '').slice(0, 18) || 'Photo Layer',
+            kind: 'photo',
+            visible: true,
+            locked: false,
+            x: 0,
+            y: 0,
+            scale: 1,
+            rotation: 0,
+            opacity: 0.68,
+            imageDataUrl: dataUrl,
+            naturalWidth,
+            naturalHeight,
+            blendMode: defaultBlend,
+            blendStrength: 0.85,
+            feather: 0.65,
+            maskShape: 'radial',
+            fitMode: 'cover',
+          };
+          // Place photo behind hero botanical/text layers so wordmark & blooms stay sharp and central
+          const firstHeroIdx = layers.findIndex(
+            (l) => l.kind === 'botanical' || l.kind === 'text'
+          );
+          const nextLayers = [...layers];
+          if (firstHeroIdx >= 0) {
+            nextLayers.splice(firstHeroIdx, 0, pLayer);
+          } else {
+            nextLayers.push(pLayer);
+          }
+          commitChange({ layers: nextLayers });
+          setSelectedLayerId(pLayer.id);
+          setStatusMsg('Blended photo behind botanical wordmark.');
         };
-        commitChange({ layers: [...layers, pLayer] });
-        setSelectedLayerId(pLayer.id);
+        probe.onload = () => {
+          photoCacheRef.current.set(dataUrl, probe);
+          setPhotoLoadedTick((t) => t + 1);
+          finalize(probe.naturalWidth || undefined, probe.naturalHeight || undefined);
+        };
+        probe.onerror = () => finalize();
+        probe.src = dataUrl;
       }
     };
     reader.readAsDataURL(file);
@@ -339,6 +377,7 @@ export function PosterStudio({
     try {
       exportPosterCompositionSvg(posterConfig, gardenConfig, performance.now() - startAtRef.current, {
         transparentBg,
+        photoCache: photoCacheRef.current,
       });
       setStatusMsg('Saved vector SVG.');
     } catch (err) {
@@ -832,11 +871,131 @@ export function PosterStudio({
 
                   {!selectedLayer.locked && (
                     <>
+                      <label className="block space-y-1">
+                        <span className="text-[10px] uppercase tracking-[0.06em] text-[#8C8C88]">
+                          Layer name
+                        </span>
+                        <input
+                          type="text"
+                          value={selectedLayer.name}
+                          onChange={(e) => updateLayer(selectedLayer.id, { name: e.target.value })}
+                          className="w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-white"
+                        />
+                      </label>
+
                       <SliderField label="Position X" value={selectedLayer.x} min={-0.5} max={0.5} step={0.02} display={`${Math.round(selectedLayer.x * 100)}%`} onChange={(v) => updateLayer(selectedLayer.id, { x: v })} />
                       <SliderField label="Position Y" value={selectedLayer.y} min={-0.5} max={0.5} step={0.02} display={`${Math.round(selectedLayer.y * 100)}%`} onChange={(v) => updateLayer(selectedLayer.id, { y: v })} />
                       <SliderField label="Scale" value={selectedLayer.scale} min={0.3} max={2.5} step={0.05} display={`${Math.round(selectedLayer.scale * 100)}%`} onChange={(v) => updateLayer(selectedLayer.id, { scale: v })} />
                       <SliderField label="Rotation" value={selectedLayer.rotation} min={-180} max={180} step={1} display={`${selectedLayer.rotation}°`} onChange={(v) => updateLayer(selectedLayer.id, { rotation: v })} />
                       <SliderField label="Opacity" value={selectedLayer.opacity} min={0} max={1} step={0.05} display={`${Math.round(selectedLayer.opacity * 100)}%`} onChange={(v) => updateLayer(selectedLayer.id, { opacity: v })} />
+
+                      {selectedLayer.kind === 'photo' && (
+                        <div className="space-y-3 pt-3 border-t border-[#262624]">
+                          <label className="block space-y-1">
+                            <span className="text-[10px] uppercase tracking-[0.06em] text-[#8C8C88]">
+                              Blend mode
+                            </span>
+                            <select
+                              value={selectedLayer.blendMode ?? 'screen'}
+                              onChange={(e) =>
+                                updateLayer(selectedLayer.id, {
+                                  blendMode: e.target.value as PhotoBlendMode,
+                                })
+                              }
+                              className="w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2.5 py-1.5 text-xs text-white"
+                            >
+                              <option value="source-over">Normal</option>
+                              <option value="multiply">Multiply</option>
+                              <option value="screen">Screen</option>
+                              <option value="overlay">Overlay</option>
+                              <option value="soft-light">Soft Light</option>
+                              <option value="darken">Darken</option>
+                              <option value="lighten">Lighten</option>
+                            </select>
+                          </label>
+
+                          <SliderField
+                            label="Blend strength"
+                            value={selectedLayer.blendStrength ?? 0.85}
+                            min={0}
+                            max={1}
+                            step={0.05}
+                            display={`${Math.round((selectedLayer.blendStrength ?? 0.85) * 100)}%`}
+                            onChange={(v) => updateLayer(selectedLayer.id, { blendStrength: v })}
+                          />
+                          <SliderField
+                            label="Edge feather"
+                            value={selectedLayer.feather ?? 0.65}
+                            min={0}
+                            max={1}
+                            step={0.05}
+                            display={`${Math.round((selectedLayer.feather ?? 0.65) * 100)}%`}
+                            onChange={(v) => updateLayer(selectedLayer.id, { feather: v })}
+                          />
+
+                          <div className="space-y-1">
+                            <span className="text-[10px] uppercase tracking-[0.06em] text-[#8C8C88]">
+                              Mask shape
+                            </span>
+                            <div className="grid grid-cols-4 gap-1.5">
+                              {(['radial', 'oval', 'arch', 'rect'] as PhotoMaskShape[]).map((ms) => (
+                                <button
+                                  key={ms}
+                                  type="button"
+                                  onClick={() => updateLayer(selectedLayer.id, { maskShape: ms })}
+                                  aria-pressed={(selectedLayer.maskShape ?? 'radial') === ms}
+                                  className={`py-1.5 rounded-lg border text-[10px] capitalize ${
+                                    (selectedLayer.maskShape ?? 'radial') === ms
+                                      ? 'border-white bg-[#1E1E1C] text-white'
+                                      : 'border-[#2E2E2C] text-[#8C8C88]'
+                                  }`}
+                                >
+                                  {ms}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <span className="text-[10px] uppercase tracking-[0.06em] text-[#8C8C88]">
+                              Frame fit
+                            </span>
+                            <div className="grid grid-cols-3 gap-1.5">
+                              {(['cover', 'contain', 'fill'] as PhotoFitMode[]).map((fm) => (
+                                <button
+                                  key={fm}
+                                  type="button"
+                                  onClick={() => updateLayer(selectedLayer.id, { fitMode: fm })}
+                                  aria-pressed={(selectedLayer.fitMode ?? 'cover') === fm}
+                                  className={`py-1.5 rounded-lg border text-[10px] capitalize ${
+                                    (selectedLayer.fitMode ?? 'cover') === fm
+                                      ? 'border-white bg-[#1E1E1C] text-white'
+                                      : 'border-[#2E2E2C] text-[#8C8C88]'
+                                  }`}
+                                >
+                                  {fm}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateLayer(selectedLayer.id, {
+                                x: 0,
+                                y: 0,
+                                scale: 1,
+                                rotation: 0,
+                                fitMode: 'cover',
+                              })
+                            }
+                            className="w-full py-1.5 rounded-lg border border-[#2E2E2C] text-[10px] text-[#CFCFC9] hover:border-white hover:text-white"
+                          >
+                            Center &amp; reset fit
+                          </button>
+                        </div>
+                      )}
 
                       {selectedLayer.kind === 'text' && (
                         <div className="space-y-3 pt-3 border-t border-[#262624]">
