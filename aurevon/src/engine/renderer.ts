@@ -1,5 +1,6 @@
 import type {
   Butterfly,
+  FlowerSpeciesId,
   GardenBgStyle,
   LetterNode,
   Palette,
@@ -284,6 +285,47 @@ function drawSeedPod(
   });
 }
 
+function createFlowerTransform(
+  x: number,
+  y: number,
+  R: number,
+  rot: number,
+  faceVec: Point,
+  boil: { dx: number; dy: number; dr: number }
+) {
+  const faceMag = Math.hypot(faceVec.x, faceVec.y);
+  const faceAng = faceMag > 0.001 ? Math.atan2(faceVec.y, faceVec.x) : 0;
+  const squash = 1 - 0.28 * Math.min(1, faceMag);
+  const baseRot = rot + boil.dr + 0.22 * faceVec.x;
+  const px = x + boil.dx;
+  const py = y + boil.dy;
+
+  const transformPt = (lx: number, ly: number, depth: number): Point => {
+    const cr = Math.cos(baseRot);
+    const sr = Math.sin(baseRot);
+    let wx = lx * cr - ly * sr;
+    let wy = lx * sr + ly * cr;
+
+    if (faceMag > 0.001) {
+      const cf = Math.cos(-faceAng);
+      const sf = Math.sin(-faceAng);
+      const fx = wx * cf - wy * sf;
+      const fy = wx * sf + wy * cf;
+      const sfx = fx * squash;
+      const cf2 = Math.cos(faceAng);
+      const sf2 = Math.sin(faceAng);
+      wx = sfx * cf2 - fy * sf2;
+      wy = sfx * sf2 + fy * cf2;
+    }
+
+    wx += faceVec.x * depth * R * 0.45;
+    wy += faceVec.y * depth * R * 0.45;
+    return { x: px + wx, y: py + wy };
+  };
+
+  return { baseRot, transformPt };
+}
+
 function drawPoppy(
   bk: RenderBackend,
   x: number,
@@ -300,13 +342,7 @@ function drawPoppy(
   isReducedMotion: boolean
 ) {
   if (R <= 0.5) return;
-  const faceMag = Math.hypot(faceVec.x, faceVec.y);
-  const faceAng = faceMag > 0.001 ? Math.atan2(faceVec.y, faceVec.x) : 0;
-  const squash = 1 - 0.28 * Math.min(1, faceMag);
-  const baseRot = rot + boil.dr + 0.22 * faceVec.x;
-
-  const px = x + boil.dx;
-  const py = y + boil.dy;
+  const { baseRot, transformPt } = createFlowerTransform(x, y, R, rot, faceVec, boil);
 
   const petals =
     variant === 1
@@ -332,29 +368,6 @@ function drawPoppy(
           ];
 
   const crinkleMul = variant === 2 ? 1.55 : 1.0;
-
-  function transformPt(lx: number, ly: number, depth: number): Point {
-    const cr = Math.cos(baseRot);
-    const sr = Math.sin(baseRot);
-    let wx = lx * cr - ly * sr;
-    let wy = lx * sr + ly * cr;
-
-    if (faceMag > 0.001) {
-      const cf = Math.cos(-faceAng);
-      const sf = Math.sin(-faceAng);
-      const fx = wx * cf - wy * sf;
-      const fy = wx * sf + wy * cf;
-      const sfx = fx * squash;
-      const cf2 = Math.cos(faceAng);
-      const sf2 = Math.sin(faceAng);
-      wx = sfx * cf2 - fy * sf2;
-      wy = sfx * sf2 + fy * cf2;
-    }
-
-    wx += faceVec.x * depth * R * 0.45;
-    wy += faceVec.y * depth * R * 0.45;
-    return { x: px + wx, y: py + wy };
-  }
 
   petals.forEach((pet, pIdx) => {
     const tSec = (elapsedMs - pet.delay) / 1000;
@@ -454,6 +467,342 @@ function drawPoppy(
     const capPt = transformPt(0, -0.02 * R, 0.36);
     bk.fillStyle(pal.stem);
     bk.fillEllipse(capPt.x, capPt.y, 0.085 * R * centerProg, 0.075 * R * centerProg, baseRot);
+  }
+}
+
+function drawDaisy(
+  bk: RenderBackend,
+  x: number,
+  y: number,
+  R: number,
+  rot: number,
+  phase1: number,
+  phase2: number,
+  variant: number,
+  elapsedMs: number,
+  faceVec: Point,
+  pal: Palette,
+  boil: { dx: number; dy: number; dr: number },
+  isReducedMotion: boolean
+) {
+  if (R <= 0.5) return;
+  const { baseRot, transformPt } = createFlowerTransform(x, y, R, rot, faceVec, boil);
+  const petalCount = variant === 3 ? 12 : 10;
+
+  for (let pIdx = 0; pIdx < petalCount; pIdx++) {
+    const delay = (pIdx % 5) * 45;
+    const tSec = (elapsedMs - delay) / 1000;
+    if (tSec <= 0) continue;
+    const s = isReducedMotion ? 1 : springScale(tSec, 15, 8);
+    if (s <= 0.02) continue;
+
+    const ang = (pIdx / petalCount) * Math.PI * 2 + 0.08 * Math.sin(phase1 + pIdx * 1.7);
+    const lenMul = (0.86 + 0.14 * Math.sin(phase2 + pIdx * 2.3)) * clamp(s, 0, 1.15);
+    const widthMul = variant === 2 ? 0.19 : 0.22;
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+
+    const pts: Point[] = [];
+    const steps = 16;
+    for (let i = 0; i < steps; i++) {
+      const th = (i / steps) * Math.PI * 2;
+      const u = 0.5 + 0.5 * Math.cos(th);
+      const profile = Math.sin(Math.pow(u, 0.72) * Math.PI);
+      const radial = (0.18 + 0.92 * lenMul * u) * R;
+      const lat = Math.sin(th) * widthMul * R * (0.45 + 0.75 * profile);
+      pts.push(transformPt(ca * radial - sa * lat, sa * radial + ca * lat, (pIdx % 2) * 0.05));
+    }
+
+    bk.fillStyle(pal.flower);
+    bk.fillSmoothClosed(pts);
+
+    if (R >= 10 && s > 0.45) {
+      const p0 = transformPt(ca * 0.25 * R, sa * 0.25 * R, 0.05);
+      const p1 = transformPt(ca * (0.22 + 0.65 * lenMul) * R, sa * (0.22 + 0.65 * lenMul) * R, 0.05);
+      bk.strokeStyle(pal.flowerLine, Math.max(0.45, 0.024 * R));
+      bk.strokePolyline([p0, p1]);
+    }
+  }
+
+  const centerProg = isReducedMotion ? 1 : easeOutCubic((elapsedMs - 160) / 420);
+  if (centerProg > 0.01) {
+    const coreR = 0.28 * R * centerProg;
+    const cPt = transformPt(0, 0, 0.24);
+    bk.fillStyle(pal.core);
+    bk.fillEllipse(cPt.x, cPt.y, coreR, coreR * 0.92, baseRot);
+
+    if (R >= 9) {
+      for (let i = 0; i < 8; i++) {
+        const th = (i / 8) * Math.PI * 2 + phase1;
+        const dPt = transformPt(Math.cos(th) * 0.16 * R * centerProg, Math.sin(th) * 0.16 * R * centerProg, 0.26);
+        bk.fillStyle(pal.flowerLine);
+        bk.fillCircle(dPt.x, dPt.y, Math.max(0.6, 0.028 * R * centerProg));
+      }
+    }
+  }
+}
+
+function drawLavender(
+  bk: RenderBackend,
+  x: number,
+  y: number,
+  R: number,
+  rot: number,
+  phase1: number,
+  phase2: number,
+  _variant: number,
+  elapsedMs: number,
+  faceVec: Point,
+  pal: Palette,
+  boil: { dx: number; dy: number; dr: number },
+  isReducedMotion: boolean
+) {
+  if (R <= 0.5) return;
+  const { transformPt } = createFlowerTransform(x, y, R, rot, faceVec, boil);
+
+  const spikeProg = isReducedMotion ? 1 : easeOutCubic(elapsedMs / 360);
+  if (spikeProg <= 0.01) return;
+
+  // Central rachis
+  const rachisPts: Point[] = [];
+  for (let i = 0; i <= 5; i++) {
+    const u = i / 5;
+    const ly = (0.55 - 1.55 * u * spikeProg) * R;
+    const lx = Math.sin(u * Math.PI + phase1) * 0.08 * R;
+    rachisPts.push(transformPt(lx, ly, 0.04));
+  }
+  bk.strokeStyle(pal.stem, Math.max(0.7, 0.055 * R));
+  bk.strokePolyline(rachisPts);
+
+  const tiers = [
+    { u: 0.18, spread: 0.28, size: 0.23, delay: 40 },
+    { u: 0.42, spread: 0.26, size: 0.22, delay: 105 },
+    { u: 0.66, spread: 0.21, size: 0.20, delay: 170 },
+    { u: 0.88, spread: 0.12, size: 0.17, delay: 235 },
+  ];
+
+  tiers.forEach((tier, tIdx) => {
+    const tSec = (elapsedMs - tier.delay) / 1000;
+    if (tSec <= 0) return;
+    const s = isReducedMotion ? 1 : springScale(tSec, 15, 8);
+    if (s <= 0.02) return;
+
+    const baseY = (0.55 - 1.55 * tier.u) * R;
+    const swayX = Math.sin(tier.u * Math.PI + phase1) * 0.08 * R;
+    const offsets =
+      tIdx === tiers.length - 1
+        ? [{ dx: 0, dy: -0.08, tilt: 0 }]
+        : [
+            { dx: -tier.spread, dy: 0.04, tilt: -0.55 },
+            { dx: tier.spread, dy: 0.04, tilt: 0.55 },
+            { dx: 0.02 * Math.sin(phase2 + tIdx), dy: -0.04, tilt: 0.05 },
+          ];
+
+    offsets.forEach((off, oIdx) => {
+      const fR = tier.size * R * clamp(s, 0, 1.12);
+      const pts: Point[] = [];
+      for (let i = 0; i < 14; i++) {
+        const th = (i / 14) * Math.PI * 2;
+        const rx = fR * 0.72 * (1 - 0.18 * Math.sin(th));
+        const ry = fR * 1.05;
+        const ct = Math.cos(off.tilt);
+        const st = Math.sin(off.tilt);
+        const ex = Math.cos(th) * rx;
+        const ey = Math.sin(th) * ry;
+        const lx = swayX + off.dx * R + ex * ct - ey * st;
+        const ly = baseY + off.dy * R + ex * st + ey * ct;
+        pts.push(transformPt(lx, ly, oIdx === 2 ? 0.18 : 0.08));
+      }
+      bk.fillStyle(pal.flower);
+      bk.fillSmoothClosed(pts);
+
+      if (R >= 10) {
+        const c0 = transformPt(swayX + off.dx * R * 0.7, baseY + off.dy * R + fR * 0.45, 0.2);
+        bk.fillStyle(pal.core);
+        bk.fillCircle(c0.x, c0.y, Math.max(0.6, 0.035 * R));
+      }
+    });
+  });
+}
+
+function drawRose(
+  bk: RenderBackend,
+  x: number,
+  y: number,
+  R: number,
+  rot: number,
+  phase1: number,
+  phase2: number,
+  _variant: number,
+  elapsedMs: number,
+  faceVec: Point,
+  pal: Palette,
+  boil: { dx: number; dy: number; dr: number },
+  isReducedMotion: boolean
+) {
+  if (R <= 0.5) return;
+  const { transformPt } = createFlowerTransform(x, y, R, rot, faceVec, boil);
+
+  const rings = [
+    { count: 5, rad: 0.56, rx: 0.48, ry: 0.36, delay: 0, depth: 0.0 },
+    { count: 4, rad: 0.34, rx: 0.38, ry: 0.28, delay: 110, depth: 0.14 },
+    { count: 3, rad: 0.17, rx: 0.26, ry: 0.20, delay: 210, depth: 0.26 },
+  ];
+
+  rings.forEach((ring, rIdx) => {
+    const tSec = (elapsedMs - ring.delay) / 1000;
+    if (tSec <= 0) return;
+    const s = isReducedMotion ? 1 : springScale(tSec, 13, 8);
+    if (s <= 0.02) return;
+
+    for (let i = 0; i < ring.count; i++) {
+      const ang = (i / ring.count) * Math.PI * 2 + rIdx * 0.65 + phase1 * 0.4;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const cx = ca * ring.rad * R * clamp(s, 0, 1.1);
+      const cy = sa * ring.rad * R * clamp(s, 0, 1.1);
+      const pRot = ang + Math.PI / 2;
+      const cp = Math.cos(pRot);
+      const sp = Math.sin(pRot);
+
+      const pts: Point[] = [];
+      for (let k = 0; k < 20; k++) {
+        const th = (k / 20) * Math.PI * 2;
+        const wave = 1 + 0.05 * Math.sin(3 * th + phase2 + i);
+        const ex = Math.cos(th) * ring.rx * R * wave * clamp(s, 0, 1.08);
+        const ey = Math.sin(th) * ring.ry * R * wave * clamp(s, 0, 1.08);
+        pts.push(transformPt(cx + ex * cp - ey * sp, cy + ex * sp + ey * cp, ring.depth));
+      }
+      bk.fillStyle(pal.flower);
+      bk.fillSmoothClosed(pts);
+
+      if (R >= 8) {
+        const arcPts: Point[] = [];
+        for (let k = 0; k <= 6; k++) {
+          const th = lerp(-0.9, 0.9, k / 6);
+          const ex = Math.sin(th) * ring.rx * 0.72 * R * clamp(s, 0, 1.05);
+          const ey = -Math.cos(th) * ring.ry * 0.68 * R * clamp(s, 0, 1.05);
+          arcPts.push(transformPt(cx + ex * cp - ey * sp, cy + ex * sp + ey * cp, ring.depth + 0.03));
+        }
+        bk.strokeStyle(pal.flowerLine, Math.max(0.5, 0.026 * R));
+        bk.strokePolyline(arcPts);
+      }
+    }
+  });
+
+  const centerProg = isReducedMotion ? 1 : easeOutCubic((elapsedMs - 260) / 420);
+  if (centerProg > 0.01) {
+    const cPt = transformPt(0, 0, 0.34);
+    bk.fillStyle(pal.core);
+    bk.fillCircle(cPt.x, cPt.y, 0.14 * R * centerProg);
+  }
+}
+
+function drawSunburst(
+  bk: RenderBackend,
+  x: number,
+  y: number,
+  R: number,
+  rot: number,
+  phase1: number,
+  phase2: number,
+  variant: number,
+  elapsedMs: number,
+  faceVec: Point,
+  pal: Palette,
+  boil: { dx: number; dy: number; dr: number },
+  isReducedMotion: boolean
+) {
+  if (R <= 0.5) return;
+  const { baseRot, transformPt } = createFlowerTransform(x, y, R, rot, faceVec, boil);
+  const rayCount = variant === 3 ? 16 : 14;
+
+  for (let pIdx = 0; pIdx < rayCount; pIdx++) {
+    const delay = (pIdx % 4) * 35;
+    const tSec = (elapsedMs - delay) / 1000;
+    if (tSec <= 0) continue;
+    const s = isReducedMotion ? 1 : springScale(tSec, 15, 8);
+    if (s <= 0.02) continue;
+
+    const ang = (pIdx / rayCount) * Math.PI * 2 + 0.04 * Math.sin(phase1 + pIdx);
+    const lenMul = (pIdx % 2 === 0 ? 1.02 : 0.88) * clamp(s, 0, 1.12);
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+
+    const pts: Point[] = [];
+    const steps = 14;
+    for (let i = 0; i < steps; i++) {
+      const th = (i / steps) * Math.PI * 2;
+      const u = 0.5 + 0.5 * Math.cos(th);
+      const taper = Math.sin(Math.pow(u, 0.6) * Math.PI) * (1 - 0.35 * u);
+      const radial = (0.28 + 0.82 * lenMul * u) * R;
+      const lat = Math.sin(th) * 0.17 * R * taper;
+      pts.push(transformPt(ca * radial - sa * lat, sa * radial + ca * lat, (pIdx % 2) * 0.06));
+    }
+
+    bk.fillStyle(pal.flower);
+    bk.fillSmoothClosed(pts);
+
+    if (R >= 10 && s > 0.4) {
+      const p0 = transformPt(ca * 0.34 * R, sa * 0.34 * R, 0.06);
+      const p1 = transformPt(ca * (0.28 + 0.58 * lenMul) * R, sa * (0.28 + 0.58 * lenMul) * R, 0.06);
+      bk.strokeStyle(pal.flowerLine, Math.max(0.45, 0.022 * R));
+      bk.strokePolyline([p0, p1]);
+    }
+  }
+
+  const centerProg = isReducedMotion ? 1 : easeOutCubic((elapsedMs - 140) / 420);
+  if (centerProg > 0.01) {
+    const coreR = 0.38 * R * centerProg;
+    const cPt = transformPt(0, 0, 0.25);
+    bk.fillStyle(pal.core);
+    bk.fillEllipse(cPt.x, cPt.y, coreR, coreR * 0.94, baseRot);
+
+    if (R >= 9) {
+      for (let i = 0; i < 10; i++) {
+        const th = i * 2.39996 + phase2;
+        const rr = 0.28 * R * Math.sqrt((i + 0.5) / 10) * centerProg;
+        const dPt = transformPt(Math.cos(th) * rr, Math.sin(th) * rr, 0.28);
+        bk.fillStyle(pal.stem);
+        bk.fillCircle(dPt.x, dPt.y, Math.max(0.6, 0.028 * R * centerProg));
+      }
+    }
+  }
+}
+
+function drawFlowerBySpecies(
+  species: Exclude<FlowerSpeciesId, 'mixed'> | undefined,
+  bk: RenderBackend,
+  x: number,
+  y: number,
+  R: number,
+  rot: number,
+  phase1: number,
+  phase2: number,
+  variant: number,
+  elapsedMs: number,
+  faceVec: Point,
+  pal: Palette,
+  boil: { dx: number; dy: number; dr: number },
+  isReducedMotion: boolean
+) {
+  switch (species) {
+    case 'daisy':
+      drawDaisy(bk, x, y, R, rot, phase1, phase2, variant, elapsedMs, faceVec, pal, boil, isReducedMotion);
+      break;
+    case 'lavender':
+      drawLavender(bk, x, y, R, rot, phase1, phase2, variant, elapsedMs, faceVec, pal, boil, isReducedMotion);
+      break;
+    case 'rose':
+      drawRose(bk, x, y, R, rot, phase1, phase2, variant, elapsedMs, faceVec, pal, boil, isReducedMotion);
+      break;
+    case 'sunburst':
+      drawSunburst(bk, x, y, R, rot, phase1, phase2, variant, elapsedMs, faceVec, pal, boil, isReducedMotion);
+      break;
+    case 'poppy':
+    default:
+      drawPoppy(bk, x, y, R, rot, phase1, phase2, variant, elapsedMs, faceVec, pal, boil, isReducedMotion);
+      break;
   }
 }
 
@@ -744,7 +1093,8 @@ export function renderScene(bk: RenderBackend, opts: SceneRenderOpts) {
           const R = tip.R * ls.S * ls.witherScale;
           const rot = tip.rot + (ls.extraRot || 0);
           bucket.push(() => {
-            drawPoppy(
+            drawFlowerBySpecies(
+              tip.species,
               bk,
               tp.x,
               tp.y,
@@ -771,7 +1121,8 @@ export function renderScene(bk: RenderBackend, opts: SceneRenderOpts) {
             const twBoil = getBoil(tw.id, boilFrame, ls.S, boilOff);
             const twBucket = tw.layer === 0 ? layer0 : layer1;
             twBucket.push(() => {
-              drawPoppy(
+              drawFlowerBySpecies(
+                tip.species,
                 bk,
                 twPt.x,
                 twPt.y,

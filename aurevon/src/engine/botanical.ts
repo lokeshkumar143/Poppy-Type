@@ -1,6 +1,7 @@
 import { COMPOSITION_STYLES } from '../data/palettes';
 import type {
   Butterfly,
+  FlowerSpeciesId,
   GardenConfig,
   LetterGarden,
   LetterNode,
@@ -337,6 +338,14 @@ function pickTip(wp: ReturnType<typeof getWordParams>, r: () => number): 'poppy'
   return 'curl';
 }
 
+const SPECIES_POOL: Array<Exclude<FlowerSpeciesId, 'mixed'>> = [
+  'poppy',
+  'daisy',
+  'lavender',
+  'rose',
+  'sunburst',
+];
+
 function createTipObject(
   tipType: 'poppy' | 'pod' | 'leaf' | 'curl',
   x: number,
@@ -347,10 +356,15 @@ function createTipObject(
   r: () => number,
   delay: number,
   wS: number,
-  petalVariation: number
+  petalVariation: number,
+  flowerSpecies: FlowerSpeciesId
 ): StemTip | null {
   const id = allocId();
   if (tipType === 'poppy') {
+    const resolvedSpecies: Exclude<FlowerSpeciesId, 'mixed'> =
+      flowerSpecies === 'mixed'
+        ? SPECIES_POOL[Math.floor(r() * SPECIES_POOL.length)]
+        : flowerSpecies;
     const R = (0.17 + r() * 0.16) * wp.bloomScale * (isBranch ? 0.75 : 1);
     const overBody = y >= -0.78 && y <= 0.05 && Math.abs(x) <= 0.5 * wS;
     const layer: 0 | 1 = overBody ? (r() < 0.78 ? 0 : 1) : r() < 0.60 ? 1 : 0;
@@ -377,7 +391,24 @@ function createTipObject(
         delayOffset: 120,
       };
     }
-    return { type: 'poppy', id, x, y, angle, R, rot, phase1, phase2, variant, len: 0, bend: 0, layer, delay, twin };
+    return {
+      type: 'poppy',
+      species: resolvedSpecies,
+      id,
+      x,
+      y,
+      angle,
+      R,
+      rot,
+      phase1,
+      phase2,
+      variant,
+      len: 0,
+      bend: 0,
+      layer,
+      delay,
+      twin,
+    };
   }
   if (tipType === 'pod') {
     return {
@@ -430,6 +461,7 @@ function createStem(
   r: () => number,
   wS: number,
   petalVariation: number,
+  flowerSpecies: FlowerSpeciesId,
   forcedLayer: 0 | 1 | null = null
 ): Stem {
   const id = allocId();
@@ -500,7 +532,8 @@ function createStem(
     r,
     tipDelay,
     wS,
-    petalVariation
+    petalVariation,
+    flowerSpecies
   );
   if (tip && tip.type !== 'poppy') {
     tip.layer = layerAtU(1);
@@ -529,6 +562,7 @@ function createStem(
       r,
       wS,
       petalVariation,
+      flowerSpecies,
       layerAtU(forkU)
     );
   }
@@ -559,7 +593,7 @@ export function generateLetterGarden(
     const len = (0.6 + r() * 0.5) * wp.stemMul;
     const tipType = letter.isFirstInWord ? 'poppy' : pickTip(wp, r);
     const vine = buildVinePoints(bx, by, dir, len, wp.curviness, r, tipType === 'curl');
-    stems.push(createStem(vine.pts, 40, len, false, tipType, wp, r, wS, config.petalVariation));
+    stems.push(createStem(vine.pts, 40, len, false, tipType, wp, r, wS, config.petalVariation, config.flowerSpecies));
   }
 
   // Optional 2nd (or 3rd in dense mode) upward stem
@@ -571,7 +605,7 @@ export function generateLetterGarden(
     const len = (0.6 + r() * 0.5) * wp.stemMul;
     const tipType = pickTip(wp, r);
     const vine = buildVinePoints(bx, by, dir, len, wp.curviness, r, tipType === 'curl');
-    stems.push(createStem(vine.pts, 170, len, false, tipType, wp, r, wS, config.petalVariation));
+    stems.push(createStem(vine.pts, 170, len, false, tipType, wp, r, wS, config.petalVariation, config.flowerSpecies));
   }
 
   // 2. Downward stem
@@ -583,7 +617,7 @@ export function generateLetterGarden(
     const len = (0.35 + r() * 0.35) * wp.stemMul;
     const tipType = pickTip(wp, r);
     const vine = buildVinePoints(bx, by, dir, len, wp.curviness, r, tipType === 'curl');
-    stems.push(createStem(vine.pts, 160, len, false, tipType, wp, r, wS, config.petalVariation));
+    stems.push(createStem(vine.pts, 160, len, false, tipType, wp, r, wS, config.petalVariation, config.flowerSpecies));
   }
 
   // 3. Bridge to previous letter in same word
@@ -610,7 +644,7 @@ export function generateLetterGarden(
       pts.push(...curl.pts.slice(1));
     }
     const len = Math.hypot(p3.x - p0.x, p3.y - p0.y);
-    stems.push(createStem(pts, 90, Math.max(0.4, len), false, tipType, wp, r, wS, config.petalVariation));
+    stems.push(createStem(pts, 90, Math.max(0.4, len), false, tipType, wp, r, wS, config.petalVariation, config.flowerSpecies));
   }
 
   // 4. First letter of word side curl pointing left
@@ -620,7 +654,7 @@ export function generateLetterGarden(
     const dir = Math.PI + (r() * 2 - 1) * 0.30;
     const len = (0.45 + r() * 0.30) * wp.stemMul;
     const vine = buildVinePoints(bx, by, dir, len, wp.curviness, r, true);
-    stems.push(createStem(vine.pts, 120, len, false, 'curl', wp, r, wS, config.petalVariation));
+    stems.push(createStem(vine.pts, 120, len, false, 'curl', wp, r, wS, config.petalVariation, config.flowerSpecies));
   }
 
   // 5. Hidden tendril curl (only drawn while last letter of word)
@@ -629,7 +663,7 @@ export function generateLetterGarden(
   const tDir = (r() * 2 - 1) * 0.7;
   const tLen = (0.45 + r() * 0.25) * wp.stemMul;
   const tVine = buildVinePoints(tBx, tBy, tDir, tLen, wp.curviness, r, true);
-  const tendril = createStem(tVine.pts, 150, tLen, false, 'curl', wp, r, wS, config.petalVariation);
+  const tendril = createStem(tVine.pts, 150, tLen, false, 'curl', wp, r, wS, config.petalVariation, config.flowerSpecies);
   tendril.drawDur = 450;
 
   return { stems, tendril, cutStems: [] };
@@ -654,7 +688,7 @@ export function addCutBloomsToLetter(
     const len = (0.4 + r() * 0.45) * wp.stemMul;
     const tipType = i === 0 || r() < 0.5 ? 'poppy' : 'pod';
     const vine = buildVinePoints(bx, by, fan, len, wp.curviness, r, false);
-    const stem = createStem(vine.pts, 0, len, false, tipType, wp, r, wS, config.petalVariation);
+    const stem = createStem(vine.pts, 0, len, false, tipType, wp, r, wS, config.petalVariation, config.flowerSpecies);
     stem.cutBornAt = now;
     letter.garden.cutStems.push(stem);
   }

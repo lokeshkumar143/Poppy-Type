@@ -15,6 +15,14 @@ export type CompositionStyleId =
   | 'floating'
   | 'editorial';
 
+export type FlowerSpeciesId =
+  | 'poppy'
+  | 'daisy'
+  | 'lavender'
+  | 'rose'
+  | 'sunburst'
+  | 'mixed';
+
 export type PosterFormatId =
   | 'square'
   | 'portrait'
@@ -45,6 +53,7 @@ export interface GardenConfig {
   customFlower: string | null;
   customType: string | null;
   bgStyle: GardenBgStyle;
+  flowerSpecies: FlowerSpeciesId;
   compositionStyle: CompositionStyleId;
   density: number; // 0.4 - 1.8
   flowerSize: number; // 0.6 - 1.5
@@ -167,6 +176,7 @@ export interface PoppyTwin {
 
 export interface StemTip {
   type: 'poppy' | 'pod' | 'leaf' | 'curl';
+  species?: Exclude<FlowerSpeciesId, 'mixed'>;
   id: number;
   x: number;
   y: number;

@@ -18,6 +18,8 @@ import {
 import {
   DEFAULT_GARDEN_CONFIG,
   DEFAULT_POSTER_CONFIG,
+  DISCOVER_SAMPLES,
+  FLOWER_SPECIES,
   isLightBg,
   PALETTES,
   resolvePalette,
@@ -144,4 +146,13 @@ test('filterAndSortCreations filters by kind/query and sorts properly', () => {
 test('poster default config has valid botanical layer', () => {
   assert.equal(DEFAULT_POSTER_CONFIG.layers.length, 1);
   assert.equal(DEFAULT_POSTER_CONFIG.layers[0].kind, 'botanical');
+});
+
+test('flower species and discover templates are complete and valid', () => {
+  assert.equal(FLOWER_SPECIES.length, 6);
+  assert.equal(DISCOVER_SAMPLES.length, 12);
+  const validSpecies = new Set(FLOWER_SPECIES.map((s) => s.id));
+  for (const sample of DISCOVER_SAMPLES) {
+    assert.ok(validSpecies.has(sample.species), `Invalid species on ${sample.id}`);
+  }
 });

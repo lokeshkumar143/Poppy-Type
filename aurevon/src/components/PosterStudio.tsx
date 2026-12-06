@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_POSTER_CONFIG,
+  FLOWER_SPECIES,
   MOTION_PRESETS,
   PALETTES,
   POSTER_FORMATS,
@@ -670,6 +671,29 @@ export function PosterStudio({
                     >
                       <div className="text-xs text-white">{preset.label}</div>
                       <div className="text-[10px] text-[#8C8C88]">{preset.sub}</div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              {/* Flower Species */}
+              <section className="space-y-2.5">
+                <div className="text-[11px] uppercase tracking-[0.08em] text-[#8C8C88]">FLOWER SPECIES</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {FLOWER_SPECIES.map((sp) => (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      onClick={() => onGardenConfigChange({ flowerSpecies: sp.id })}
+                      aria-pressed={gardenConfig.flowerSpecies === sp.id}
+                      className={`text-left px-3 py-2 rounded-[10px] border transition-colors ${
+                        gardenConfig.flowerSpecies === sp.id
+                          ? 'border-white bg-[#1E1E1C]'
+                          : 'border-[#2E2E2C] hover:border-[#666662]'
+                      }`}
+                    >
+                      <div className="text-xs text-white">{sp.label}</div>
+                      <div className="text-[10px] text-[#8C8C88]">{sp.description}</div>
                     </button>
                   ))}
                 </div>

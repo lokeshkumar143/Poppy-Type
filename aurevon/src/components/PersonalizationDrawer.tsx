@@ -2,6 +2,7 @@ import { X, RotateCcw } from 'lucide-react';
 import {
   COMPOSITION_STYLES,
   DEFAULT_GARDEN_CONFIG,
+  FLOWER_SPECIES,
   MOTION_PRESETS,
   PALETTES,
 } from '../data/palettes';
@@ -142,23 +143,48 @@ export function PersonalizationDrawer({
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            {COMPOSITION_STYLES.map((st) => (
-              <button
-                key={st.id}
-                type="button"
-                onClick={() => onConfigChange({ compositionStyle: st.id })}
-                aria-pressed={config.compositionStyle === st.id}
-                className={`text-left p-2.5 rounded-xl border transition-colors ${
-                  config.compositionStyle === st.id
-                    ? 'border-white bg-[#1E1E1C]'
-                    : 'border-[#2E2E2C] hover:border-[#666662]'
-                }`}
-              >
-                <div className="text-xs text-white">{st.label}</div>
-                <div className="text-[10px] text-[#8C8C88] leading-tight mt-0.5">{st.description}</div>
-              </button>
-            ))}
+          <div className="space-y-1.5">
+            <span className="text-[10px] uppercase tracking-[0.06em] text-[#8C8C88]">Botanical species</span>
+            <div className="grid grid-cols-2 gap-2">
+              {FLOWER_SPECIES.map((sp) => (
+                <button
+                  key={sp.id}
+                  type="button"
+                  onClick={() => onConfigChange({ flowerSpecies: sp.id })}
+                  aria-pressed={config.flowerSpecies === sp.id}
+                  className={`text-left p-2.5 rounded-xl border transition-colors ${
+                    config.flowerSpecies === sp.id
+                      ? 'border-white bg-[#1E1E1C]'
+                      : 'border-[#2E2E2C] hover:border-[#666662]'
+                  }`}
+                >
+                  <div className="text-xs text-white">{sp.label}</div>
+                  <div className="text-[10px] text-[#8C8C88] leading-tight mt-0.5">{sp.description}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="text-[10px] uppercase tracking-[0.06em] text-[#8C8C88]">Composition style</span>
+            <div className="grid grid-cols-2 gap-2">
+              {COMPOSITION_STYLES.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => onConfigChange({ compositionStyle: st.id })}
+                  aria-pressed={config.compositionStyle === st.id}
+                  className={`text-left p-2.5 rounded-xl border transition-colors ${
+                    config.compositionStyle === st.id
+                      ? 'border-white bg-[#1E1E1C]'
+                      : 'border-[#2E2E2C] hover:border-[#666662]'
+                  }`}
+                >
+                  <div className="text-xs text-white">{st.label}</div>
+                  <div className="text-[10px] text-[#8C8C88] leading-tight mt-0.5">{st.description}</div>
+                </button>
+              ))}
+            </div>
           </div>
 
           <SliderField

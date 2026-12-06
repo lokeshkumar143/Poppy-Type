@@ -1,5 +1,6 @@
 import type {
   CompositionStyleId,
+  FlowerSpeciesId,
   GardenConfig,
   MotionPresetId,
   Palette,
@@ -71,6 +72,19 @@ export const POSTER_FORMATS: Array<{
   { id: 'custom',    label: 'Custom Size',      sub: 'Any px',      width: 1200, height: 1500 },
 ];
 
+export const FLOWER_SPECIES: Array<{
+  id: FlowerSpeciesId;
+  label: string;
+  description: string;
+}> = [
+  { id: 'poppy',    label: 'Poppy',          description: 'Classic 4-petal crinkled poppy & dark core' },
+  { id: 'daisy',    label: 'Wild Daisy',     description: 'Radiating slender petals around a golden disc' },
+  { id: 'lavender', label: 'Lavender',       description: 'Clustered botanical floret spikes' },
+  { id: 'rose',     label: 'Garden Rose',    description: 'Layered concentric spiral petals' },
+  { id: 'sunburst', label: 'Sunburst',       description: 'Bold pointed rays & textured seed center' },
+  { id: 'mixed',    label: 'Wildflower Mix', description: 'A diverse meadow of all five species' },
+];
+
 export interface DiscoverSample {
   id: string;
   title: string;
@@ -78,6 +92,7 @@ export interface DiscoverSample {
   text: string;
   seed: number;
   paletteIdx: number;
+  species: FlowerSpeciesId;
   style: CompositionStyleId;
   preset: MotionPresetId;
 }
@@ -86,62 +101,134 @@ export const DISCOVER_SAMPLES: DiscoverSample[] = [
   {
     id: 'sample-ember-poppy',
     title: 'Red Poppy',
-    subtitle: 'Ember · Wild Garden · Breathe',
+    subtitle: 'Ember · Poppy · Wild Garden · Breathe',
     text: 'red poppy',
     seed: 7,
     paletteIdx: 0,
+    species: 'poppy',
     style: 'wild',
     preset: 'breathe',
   },
   {
     id: 'sample-linen-editorial',
     title: 'Solstice',
-    subtitle: 'Linen · Editorial · Gust',
+    subtitle: 'Linen · Poppy · Editorial · Gust',
     text: 'solstice',
     seed: 42,
     paletteIdx: 6,
+    species: 'poppy',
     style: 'editorial',
     preset: 'gust',
   },
   {
     id: 'sample-night-nocturne',
     title: 'Night Bloom',
-    subtitle: 'Night · Botanical Field · Reach',
+    subtitle: 'Night · Poppy · Botanical Field · Reach',
     text: 'night bloom',
     seed: 108,
     paletteIdx: 1,
+    species: 'poppy',
     style: 'botanical',
     preset: 'reach',
   },
   {
-    id: 'sample-butter-meadow',
-    title: 'Wildflower',
-    subtitle: 'Butter · Dense Garden · Visitor',
-    text: 'wildflower',
+    id: 'sample-butter-daisy',
+    title: 'Daisy Meadow',
+    subtitle: 'Butter · Wild Daisy · Dense · Visitor',
+    text: 'sunlit',
     seed: 256,
     paletteIdx: 7,
+    species: 'daisy',
     style: 'dense',
     preset: 'visitor',
   },
   {
-    id: 'sample-dusk-poetry',
-    title: 'Quiet Hours',
-    subtitle: 'Dusk · Minimal Bloom · Scatter',
-    text: 'quiet hours',
-    seed: 512,
+    id: 'sample-dusk-lavender',
+    title: 'Lavender Dusk',
+    subtitle: 'Dusk · Lavender · Minimal · Scatter',
+    text: 'lavender',
+    seed: 314,
     paletteIdx: 4,
+    species: 'lavender',
     style: 'minimal',
     preset: 'scatter',
   },
   {
+    id: 'sample-soft-rose',
+    title: 'Velvet Rose',
+    subtitle: 'Soft · Garden Rose · Editorial · Breathe',
+    text: 'beloved',
+    seed: 412,
+    paletteIdx: 2,
+    species: 'rose',
+    style: 'editorial',
+    preset: 'breathe',
+  },
+  {
+    id: 'sample-clay-sunburst',
+    title: 'Golden Hour',
+    subtitle: 'Clay · Sunburst · Botanical · Gust',
+    text: 'golden',
+    seed: 604,
+    paletteIdx: 5,
+    species: 'sunburst',
+    style: 'botanical',
+    preset: 'gust',
+  },
+  {
+    id: 'sample-field-mixed',
+    title: 'Wildflower Field',
+    subtitle: 'Field · Wildflower Mix · Wild · Visitor',
+    text: 'meadow',
+    seed: 721,
+    paletteIdx: 3,
+    species: 'mixed',
+    style: 'wild',
+    preset: 'visitor',
+  },
+  {
+    id: 'sample-blush-rose',
+    title: 'Morning Dew',
+    subtitle: 'Blush · Garden Rose · Floating · Breathe',
+    text: 'bloom',
+    seed: 808,
+    paletteIdx: 8,
+    species: 'rose',
+    style: 'floating',
+    preset: 'breathe',
+  },
+  {
     id: 'sample-mono-ink',
     title: 'Ink & Stem',
-    subtitle: 'Mono · Floating Garden · Grow',
+    subtitle: 'Mono · Poppy · Floating · Grow',
     text: 'ink & stem',
     seed: 888,
     paletteIdx: 9,
+    species: 'poppy',
     style: 'floating',
     preset: 'grow',
+  },
+  {
+    id: 'sample-dusk-daisy',
+    title: 'Quiet Hours',
+    subtitle: 'Dusk · Wild Daisy · Minimal · Scatter',
+    text: 'quiet hours',
+    seed: 512,
+    paletteIdx: 4,
+    species: 'daisy',
+    style: 'minimal',
+    preset: 'scatter',
+  },
+  {
+    id: 'sample-field-botanica',
+    title: 'Botanica',
+    subtitle: 'Field · Wildflower Mix · Dense · Reach',
+    text: 'botanica',
+    seed: 945,
+    paletteIdx: 3,
+    species: 'mixed',
+    style: 'dense',
+    preset: 'reach',
   },
 ];
 
@@ -151,6 +238,7 @@ export const DEFAULT_GARDEN_CONFIG: GardenConfig = {
   customFlower: null,
   customType: null,
   bgStyle: 'solid',
+  flowerSpecies: 'poppy',
   compositionStyle: 'wild',
   density: 1.0,
   flowerSize: 1.0,

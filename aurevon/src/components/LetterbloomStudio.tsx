@@ -317,6 +317,7 @@ export function LetterbloomStudio({
     rebuildAllStemsFromCurrentText();
   }, [
     gardenConfig.compositionStyle,
+    gardenConfig.flowerSpecies,
     gardenConfig.density,
     gardenConfig.flowerSize,
     gardenConfig.stemLength,
@@ -1368,12 +1369,12 @@ export function LetterbloomStudio({
 
       {tab === 'discover' && (
         <DiscoverView
-          onSelectSample={(text, seed, cfg) => {
+          onSelectSample={(text, seed, cfg, targetTab = 'type') => {
             configRef.current = cfg;
             setGardenConfig(cfg);
             setPosterConfig((prev) => ({ ...prev, words: text, seed }));
             rebuildAllStemsFromCurrentText(text, seed);
-            onTabChange('type');
+            onTabChange(targetTab);
           }}
         />
       )}

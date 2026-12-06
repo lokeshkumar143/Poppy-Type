@@ -1,25 +1,33 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_GARDEN_CONFIG,
   DEFAULT_POSTER_CONFIG,
   DISCOVER_SAMPLES,
+  FLOWER_SPECIES,
   type DiscoverSample,
 } from '../data/palettes';
 import { clearGlyphWidthCache } from '../engine/botanical';
 import { rebuildPosterGarden, renderPosterFrame } from '../engine/poster';
 import { createCanvasBackend } from '../engine/renderer';
-import type { GardenConfig, PosterConfig } from '../types/garden';
+import type { FlowerSpeciesId, GardenConfig, PosterConfig } from '../types/garden';
 
 interface DiscoverViewProps {
-  onSelectSample: (text: string, seed: number, config: GardenConfig) => void;
+  onSelectSample: (
+    text: string,
+    seed: number,
+    config: GardenConfig,
+    targetTab?: 'type' | 'poster'
+  ) => void;
 }
 
 function SampleCard({
   sample,
   onOpen,
+  onOpenPoster,
 }: {
   sample: DiscoverSample;
   onOpen: () => void;
+  onOpenPoster: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -37,6 +45,7 @@ function SampleCard({
         paletteIdx: sample.paletteIdx,
         compositionStyle: sample.style,
         motionPreset: sample.preset,
+        flowerSpecies: sample.species,
       };
       const pCfg: PosterConfig = {
         ...DEFAULT_POSTER_CONFIG,
@@ -78,27 +87,51 @@ function SampleCard({
         />
       </div>
       <div className="p-4 flex items-center justify-between gap-3">
-        <div>
-          <h3 className="font-playfair text-lg text-white leading-snug">{sample.title}</h3>
-          <p className="text-[11px] font-mono-ui text-[#8C8C88]">{sample.subtitle}</p>
+        <div className="min-w-0">
+          <h3 className="font-playfair text-lg text-white leading-snug truncate">{sample.title}</h3>
+          <p className="text-[11px] font-mono-ui text-[#8C8C88] truncate">{sample.subtitle}</p>
         </div>
-        <button
-          type="button"
-          onClick={onOpen}
-          className="px-4 py-2 rounded-full border border-[#2E2E2C] text-xs font-mono-ui text-white hover:border-white hover:bg-white hover:text-black transition-colors shrink-0"
-        >
-          Remix
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={onOpen}
+            className="px-3.5 py-2 rounded-full border border-[#2E2E2C] text-xs font-mono-ui text-white hover:border-white hover:bg-white hover:text-black transition-colors"
+          >
+            Remix
+          </button>
+          <button
+            type="button"
+            onClick={onOpenPoster}
+            className="px-3 py-2 rounded-full border border-[#2E2E2C] text-xs font-mono-ui text-[#CFCFC9] hover:border-white hover:text-white transition-colors"
+            title="Open in Poster Studio"
+          >
+            Poster
+          </button>
+        </div>
       </div>
     </article>
   );
 }
 
 export function DiscoverView({ onSelectSample }: DiscoverViewProps) {
+  const [speciesFilter, setSpeciesFilter] = useState<'all' | FlowerSpeciesId>('all');
+  const filteredSamples =
+    speciesFilter === 'all'
+      ? DISCOVER_SAMPLES
+      : DISCOVER_SAMPLES.filter((s) => s.species === speciesFilter);
+
+  const buildSampleConfig = (sample: DiscoverSample): GardenConfig => ({
+    ...DEFAULT_GARDEN_CONFIG,
+    paletteIdx: sample.paletteIdx,
+    compositionStyle: sample.style,
+    motionPreset: sample.preset,
+    flowerSpecies: sample.species,
+  });
+
   return (
     <div className="h-full overflow-y-auto bg-[#111110] text-[#EDEDED] px-6 md:px-10 pt-24 pb-16">
       <div className="max-w-6xl mx-auto">
-        <header className="mb-10 max-w-2xl">
+        <header className="mb-8 max-w-2xl">
           <p className="text-[11px] font-mono-ui uppercase tracking-[0.12em] text-[#8C8C88] mb-2">
             Discover · Botanical Gallery
           </p>
@@ -106,22 +139,48 @@ export function DiscoverView({ onSelectSample }: DiscoverViewProps) {
             Editorial flower compositions
           </h1>
           <p className="text-xs md:text-sm font-mono-ui text-[#9A9A95] leading-relaxed">
-            Explore curated combinations of typography, palettes, composition styles, and motion presets. Open any study to customize and export it as your own.
+            Explore curated combinations of flower species, typography, palettes, composition styles, and motion presets. Open any study in Type or Poster Studio.
           </p>
         </header>
 
+        <div className="flex flex-wrap items-center gap-2 mb-8" role="group" aria-label="Filter templates by flower species">
+          <button
+            type="button"
+            onClick={() => setSpeciesFilter('all')}
+            aria-pressed={speciesFilter === 'all'}
+            className={`px-3.5 py-1.5 rounded-full border text-xs font-mono-ui transition-colors ${
+              speciesFilter === 'all'
+                ? 'border-white bg-white text-black'
+                : 'border-[#2E2E2C] text-[#9A9A95] hover:border-[#666662] hover:text-white'
+            }`}
+          >
+            All ({DISCOVER_SAMPLES.length})
+          </button>
+          {FLOWER_SPECIES.map((sp) => (
+            <button
+              key={sp.id}
+              type="button"
+              onClick={() => setSpeciesFilter(sp.id)}
+              aria-pressed={speciesFilter === sp.id}
+              className={`px-3.5 py-1.5 rounded-full border text-xs font-mono-ui transition-colors ${
+                speciesFilter === sp.id
+                  ? 'border-white bg-white text-black'
+                  : 'border-[#2E2E2C] text-[#9A9A95] hover:border-[#666662] hover:text-white'
+              }`}
+            >
+              {sp.label}
+            </button>
+          ))}
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {DISCOVER_SAMPLES.map((sample) => (
+          {filteredSamples.map((sample) => (
             <SampleCard
               key={sample.id}
               sample={sample}
-              onOpen={() =>
-                onSelectSample(sample.text, sample.seed, {
-                  ...DEFAULT_GARDEN_CONFIG,
-                  paletteIdx: sample.paletteIdx,
-                  compositionStyle: sample.style,
-                  motionPreset: sample.preset,
-                })
+              onOpen={() => onSelectSample(sample.text, sample.seed, buildSampleConfig(sample), 'type')}
+              onOpenPoster={() =>
+                onSelectSample(sample.text, sample.seed, buildSampleConfig(sample), 'poster')
               }
             />
           ))}
