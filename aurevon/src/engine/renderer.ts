@@ -1074,6 +1074,7 @@ export interface SceneRenderOpts {
   caretPos: Point;
   caretH: number;
   caretW: number;
+  view3d?: { yaw: number; pitch: number };
 }
 
 export function renderScene(bk: RenderBackend, opts: SceneRenderOpts) {
@@ -1098,6 +1099,7 @@ export function renderScene(bk: RenderBackend, opts: SceneRenderOpts) {
     caretPos,
     caretH,
     caretW,
+    view3d,
   } = opts;
 
   if (!transparentBg) {
@@ -1340,53 +1342,87 @@ export function renderScene(bk: RenderBackend, opts: SceneRenderOpts) {
     }
   });
 
-  layer0.forEach((fn) => fn());
-
-  letterStates.forEach((ls) => {
-    if (!ls.showLetter || ls.letter.ch === ' ' || ls.letter.ch === '\n') return;
-    const sz = ls.S * ls.witherScale;
-    if (sz > 0.5) {
-      bk.drawLetter(ls.letter.ch, ls.cx, ls.cy, sz, pal.type);
+  const pX = view3d ? view3d.yaw * Math.min(W, H) * 0.045 : 0;
+  const pY = view3d ? view3d.pitch * Math.min(W, H) * 0.045 : 0;
+  const withDepthPlane = (
+    mul: number,
+    shadowMul: number,
+    drawFn: () => void
+  ) => {
+    if (!view3d || bk.isSvg || !bk.ctx) {
+      drawFn();
+      return;
     }
+    const c = bk.ctx;
+    c.save();
+    c.translate(pX * mul, pY * mul);
+    if (shadowMul > 0) {
+      c.shadowColor = isLightBg(pal.bg) ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.48)';
+      c.shadowBlur = Math.max(6, Math.min(W, H) * 0.014 * shadowMul);
+      c.shadowOffsetX = -pX * 0.32 * shadowMul;
+      c.shadowOffsetY = -pY * 0.32 * shadowMul + 4 * shadowMul;
+    }
+    drawFn();
+    c.restore();
+  };
+
+  withDepthPlane(-0.15, 0.35, () => {
+    layer0.forEach((fn) => fn());
   });
 
-  layer1.forEach((fn) => fn());
+  withDepthPlane(0.35, 0.9, () => {
+    letterStates.forEach((ls) => {
+      if (!ls.showLetter || ls.letter.ch === ' ' || ls.letter.ch === '\n') return;
+      const sz = ls.S * ls.witherScale;
+      if (sz > 0.5) {
+        bk.drawLetter(ls.letter.ch, ls.cx, ls.cy, sz, pal.type);
+      }
+    });
+  });
+
+  withDepthPlane(0.95, 1.15, () => {
+    layer1.forEach((fn) => fn());
+  });
 
   if (lightDisc) {
     bk.fillStyle(pal.flowerLine);
     bk.fillCircle(lightDisc.x, lightDisc.y, lightDisc.r);
   }
 
-  extraPoppies.forEach((pp) => {
-    const age = now - pp.bornAt;
-    if (age < 0 || age > 60000) return;
-    let scale = 1;
-    let sinkY = 0;
-    if (age > 57800) {
-      const f = clamp((age - 57800) / 2200, 0, 1);
-      scale = 1 - f;
-      sinkY = f * 18;
-    }
-    const pBoil = getBoil(pp.id, boilFrame, S, boilOff);
-    drawPoppy(
-      bk,
-      pp.x,
-      pp.y + sinkY,
-      pp.R * scale,
-      pp.rot,
-      pp.phase1,
-      pp.phase2,
-      pp.variant,
-      isReducedMotion ? 10000 : age,
-      { x: 0, y: 0 },
-      pal,
-      pBoil,
-      isReducedMotion
-    );
+  withDepthPlane(0.95, 1.15, () => {
+    extraPoppies.forEach((pp) => {
+      const age = now - pp.bornAt;
+      if (age < 0 || age > 60000) return;
+      let scale = 1;
+      let sinkY = 0;
+      if (age > 57800) {
+        const f = clamp((age - 57800) / 2200, 0, 1);
+        scale = 1 - f;
+        sinkY = f * 18;
+      }
+      const pBoil = getBoil(pp.id, boilFrame, S, boilOff);
+      drawPoppy(
+        bk,
+        pp.x,
+        pp.y + sinkY,
+        pp.R * scale,
+        pp.rot,
+        pp.phase1,
+        pp.phase2,
+        pp.variant,
+        isReducedMotion ? 10000 : age,
+        { x: 0, y: 0 },
+        pal,
+        pBoil,
+        isReducedMotion
+      );
+    });
   });
 
-  extraButterflies.forEach((bf) => {
-    drawPollinator(bk, bf.kind ?? 'butterfly', bf.x, bf.y, bf.s, bf.tilt, bf.open, pal);
+  withDepthPlane(1.45, 1.3, () => {
+    extraButterflies.forEach((bf) => {
+      drawPollinator(bk, bf.kind ?? 'butterfly', bf.x, bf.y, bf.s, bf.tilt, bf.open, pal);
+    });
   });
 
   if (showCaret && caretH > 0.5) {

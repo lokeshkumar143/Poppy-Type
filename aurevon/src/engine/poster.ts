@@ -248,7 +248,12 @@ export function renderPosterFrame(
   garden: PosterGardenData,
   gardenConfig: GardenConfig,
   tMs: number,
-  options?: { transparentBg?: boolean; isReducedMotion?: boolean; palOverride?: Palette }
+  options?: {
+    transparentBg?: boolean;
+    isReducedMotion?: boolean;
+    palOverride?: Palette;
+    view3d?: { yaw: number; pitch: number };
+  }
 ) {
   const { W, H, S, letters, poppies } = garden;
   const preset = MOTION_PRESETS.find((p) => p.id === gardenConfig.motionPreset) || MOTION_PRESETS[0];
@@ -461,6 +466,7 @@ export function renderPosterFrame(
     caretPos,
     caretH: 0.8 * S,
     caretW: Math.max(2, 0.03 * S),
+    view3d: options?.view3d,
   });
 }
 
@@ -1120,20 +1126,46 @@ export function renderPosterComposition(
     transparentBg?: boolean;
     isReducedMotion?: boolean;
     gardenCache?: Map<number, PosterGardenData>;
+    view3d?: { yaw: number; pitch: number };
   }
 ) {
   const { width: W, height: H } = getPosterDimensions(posterConfig);
   const rawPal = resolvePalette(gardenConfig);
   const bg = posterConfig.bgColor || rawPal.bg;
   const pal = ensureContrastPalette(rawPal, bg, Boolean(gardenConfig.customType));
+  const v3 = options?.view3d;
+  const pX = v3 ? v3.yaw * Math.min(W, H) * 0.045 : 0;
+  const pY = v3 ? v3.pitch * Math.min(W, H) * 0.045 : 0;
+
+  const with3dLayer = (mul: number, shadowMul: number, fn: () => void) => {
+    if (!v3 || bk.isSvg || !bk.ctx) {
+      fn();
+      return;
+    }
+    const c = bk.ctx;
+    c.save();
+    c.translate(pX * mul, pY * mul);
+    if (shadowMul > 0) {
+      c.shadowColor = isLightBg(bg) ? 'rgba(0,0,0,0.16)' : 'rgba(0,0,0,0.45)';
+      c.shadowBlur = Math.max(6, Math.min(W, H) * 0.012 * shadowMul);
+      c.shadowOffsetX = -pX * 0.3 * shadowMul;
+      c.shadowOffsetY = -pY * 0.3 * shadowMul + 4 * shadowMul;
+    }
+    fn();
+    c.restore();
+  };
 
   if (!options?.transparentBg) {
     bk.fillStyle(bg);
     bk.fillRect(0, 0, W, H);
-    drawPosterBackdrop(bk, posterConfig, pal, bg, W, H);
+    with3dLayer(-0.35, 0, () => {
+      drawPosterBackdrop(bk, posterConfig, pal, bg, W, H);
+    });
   }
 
-  drawPosterAmbient(bk, posterConfig, pal, W, H, tMs, Boolean(options?.isReducedMotion));
+  with3dLayer(0.35, 0.65, () => {
+    drawPosterAmbient(bk, posterConfig, pal, W, H, tMs, Boolean(options?.isReducedMotion));
+  });
 
   const layers: PosterLayer[] =
     posterConfig.layers && posterConfig.layers.length > 0
@@ -1163,6 +1195,7 @@ export function renderPosterComposition(
           transparentBg: true,
           isReducedMotion: options?.isReducedMotion,
           palOverride: pal,
+          view3d: v3,
         });
         c.restore();
       } else {
@@ -1173,12 +1206,22 @@ export function renderPosterComposition(
         });
       }
     } else if (layer.kind === 'text') {
-      drawTextLayer(bk, layer, W, H, pal.type);
+      with3dLayer(0.55, 0.85, () => {
+        drawTextLayer(bk, layer, W, H, pal.type);
+      });
     }
   });
 
-  drawPosterFrame(bk, posterConfig, pal, W, H);
-  drawPosterStamp(bk, posterConfig, pal, W, H);
-  drawPosterPollinators(bk, posterConfig, gardenConfig, pal, W, H, tMs, Boolean(options?.isReducedMotion));
-  drawPosterCaption(bk, posterConfig, pal, W, H);
+  with3dLayer(0.2, 0.4, () => {
+    drawPosterFrame(bk, posterConfig, pal, W, H);
+  });
+  with3dLayer(0.65, 0.7, () => {
+    drawPosterStamp(bk, posterConfig, pal, W, H);
+  });
+  with3dLayer(1.55, 1.35, () => {
+    drawPosterPollinators(bk, posterConfig, gardenConfig, pal, W, H, tMs, Boolean(options?.isReducedMotion));
+  });
+  with3dLayer(0.3, 0, () => {
+    drawPosterCaption(bk, posterConfig, pal, W, H);
+  });
 }

@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   Bookmark,
+  Box,
   Copy,
   Eye,
   EyeOff,
@@ -76,10 +77,22 @@ export function PosterStudio({
   onSavePoster,
 }: PosterStudioProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const stageFrameRef = useRef<HTMLDivElement | null>(null);
+  const sheenRef = useRef<HTMLDivElement | null>(null);
   const startAtRef = useRef<number>(performance.now());
   const abortRef = useRef<AbortController | null>(null);
   const gardenCacheRef = useRef<Map<number, PosterGardenData>>(new Map());
+  const tiltRef = useRef({
+    yaw: 0,
+    pitch: 0,
+    targetYaw: 0,
+    targetPitch: 0,
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+  });
 
+  const [is3D, setIs3D] = useState<boolean>(false);
   const [subTab, setSubTab] = useState<StudioSubTab>('design');
   const [selectedLayerId, setSelectedLayerId] = useState<string>(
     posterConfig.layers?.[0]?.id || 'layer-botanical-main'
@@ -146,6 +159,28 @@ export function PosterStudio({
     const reduced = systemReduced || gardenConfig.reducedMotionOverride;
 
     const renderOnce = (now: number) => {
+      if (is3D) {
+        const t = tiltRef.current;
+        t.yaw += (t.targetYaw - t.yaw) * 0.14;
+        t.pitch += (t.targetPitch - t.pitch) * 0.14;
+        if (stageFrameRef.current) {
+          const rotY = (t.yaw * 20).toFixed(2);
+          const rotX = (-t.pitch * 16).toFixed(2);
+          const sx = (-t.yaw * 28).toFixed(1);
+          const sy = (-t.pitch * 24 + 28).toFixed(1);
+          stageFrameRef.current.style.transform = `perspective(1200px) rotateX(${rotX}deg) rotateY(${rotY}deg) scale3d(0.96,0.96,0.96)`;
+          stageFrameRef.current.style.boxShadow = `${sx}px ${sy}px 64px rgba(0,0,0,0.65), 0 0 0 1px rgba(255,255,255,0.12)`;
+        }
+        if (sheenRef.current) {
+          const gx = 50 + t.yaw * 35;
+          const gy = 50 + t.pitch * 35;
+          sheenRef.current.style.background = `radial-gradient(circle at ${gx}% ${gy}%, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0) 60%)`;
+        }
+      } else if (stageFrameRef.current) {
+        stageFrameRef.current.style.transform = '';
+        stageFrameRef.current.style.boxShadow = '';
+      }
+
       renderPosterComposition(
         createCanvasBackend(ctx),
         posterConfig,
@@ -155,12 +190,13 @@ export function PosterStudio({
           transparentBg,
           isReducedMotion: reduced,
           gardenCache: gardenCacheRef.current,
+          view3d: is3D ? { yaw: tiltRef.current.yaw, pitch: tiltRef.current.pitch } : undefined,
         }
       );
     };
 
     renderOnce(performance.now());
-    if (!isVisible || reduced) return;
+    if (!isVisible || (reduced && !is3D)) return;
 
     const loop = (now: number) => {
       renderOnce(now);
@@ -168,7 +204,7 @@ export function PosterStudio({
     };
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
-  }, [posterConfig, gardenConfig, transparentBg, isVisible]);
+  }, [posterConfig, gardenConfig, transparentBg, isVisible, is3D]);
 
   const commitChange = (patch: Partial<PosterConfig>) => {
     setUndoStack((prev) => [...prev.slice(-29), posterConfig]);
@@ -1125,9 +1161,96 @@ export function PosterStudio({
       </aside>
 
       {/* Right Stage */}
-      <main className="order-1 md:order-2 flex items-center justify-center p-6 pt-24 md:p-10 md:pt-24 lg:pt-20 overflow-hidden">
+      <main
+        className="order-1 md:order-2 relative flex flex-col items-center justify-center p-6 pt-24 md:p-10 md:pt-24 lg:pt-20 overflow-hidden select-none"
+        onPointerDown={(e) => {
+          if (!is3D) return;
+          tiltRef.current.dragging = true;
+          tiltRef.current.lastX = e.clientX;
+          tiltRef.current.lastY = e.clientY;
+        }}
+        onPointerMove={(e) => {
+          if (!is3D) return;
+          const t = tiltRef.current;
+          if (t.dragging) {
+            const dx = e.clientX - t.lastX;
+            const dy = e.clientY - t.lastY;
+            t.lastX = e.clientX;
+            t.lastY = e.clientY;
+            t.targetYaw = Math.max(-1, Math.min(1, t.targetYaw + dx * 0.008));
+            t.targetPitch = Math.max(-1, Math.min(1, t.targetPitch + dy * 0.008));
+          } else {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+            const ny = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
+            t.targetYaw = Math.max(-0.85, Math.min(0.85, nx * 0.75));
+            t.targetPitch = Math.max(-0.85, Math.min(0.85, ny * 0.75));
+          }
+        }}
+        onPointerUp={() => {
+          tiltRef.current.dragging = false;
+        }}
+        onPointerLeave={() => {
+          tiltRef.current.dragging = false;
+          if (is3D) {
+            tiltRef.current.targetYaw = 0;
+            tiltRef.current.targetPitch = 0;
+          }
+        }}
+      >
+        {/* 2D / 3D View Toggle */}
+        <div className="absolute top-20 right-6 z-20 flex items-center gap-2">
+          {is3D && (
+            <button
+              type="button"
+              onClick={() => {
+                tiltRef.current.targetYaw = 0;
+                tiltRef.current.targetPitch = 0;
+              }}
+              className="px-2.5 py-1.5 rounded-full bg-[#161615]/90 border border-[#2E2E2C] text-[10px] text-[#CFCFC9] hover:border-white hover:text-white backdrop-blur-md"
+            >
+              Reset angle
+            </button>
+          )}
+          <div className="inline-flex items-center rounded-full bg-[#161615]/90 border border-[#2E2E2C] p-0.5 backdrop-blur-md">
+            <button
+              type="button"
+              onClick={() => {
+                setIs3D(false);
+                tiltRef.current.yaw = 0;
+                tiltRef.current.pitch = 0;
+                tiltRef.current.targetYaw = 0;
+                tiltRef.current.targetPitch = 0;
+              }}
+              aria-pressed={!is3D}
+              className={`px-3 py-1 rounded-full text-[11px] transition-colors ${
+                !is3D ? 'bg-white text-black font-medium' : 'text-[#9A9A95] hover:text-white'
+              }`}
+            >
+              2D
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIs3D(true);
+                tiltRef.current.targetYaw = 0.28;
+                tiltRef.current.targetPitch = -0.18;
+              }}
+              aria-pressed={is3D}
+              className={`px-3 py-1 rounded-full text-[11px] inline-flex items-center gap-1 transition-colors ${
+                is3D ? 'bg-white text-black font-medium' : 'text-[#9A9A95] hover:text-white'
+              }`}
+            >
+              <Box className="w-3 h-3" /> 3D
+            </button>
+          </div>
+        </div>
+
         <div
-          className="relative border border-[#262624] shadow-2xl flex items-center justify-center"
+          ref={stageFrameRef}
+          className={`relative border border-[#262624] shadow-2xl flex items-center justify-center transition-shadow duration-200 ${
+            is3D ? 'cursor-grab active:cursor-grabbing will-change-transform' : ''
+          }`}
           style={{
             backgroundColor: transparentBg ? 'transparent' : (posterConfig.bgColor || pal.bg),
             backgroundImage: transparentBg
@@ -1143,7 +1266,19 @@ export function PosterStudio({
             height={dims.height}
             className="block max-w-full max-h-[65vh] md:max-h-[calc(100vh-120px)] w-auto h-auto"
           />
+          {is3D && (
+            <div
+              ref={sheenRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+            />
+          )}
         </div>
+        {is3D && (
+          <div className="mt-3 text-[10px] text-[#8C8C88] tracking-[0.06em]">
+            3D Shadow-Box Mode · Move pointer or drag to inspect depth
+          </div>
+        )}
       </main>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bookmark, HelpCircle, Redo2, RotateCcw, Settings, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Bookmark, Box, HelpCircle, Redo2, RotateCcw, Settings, SlidersHorizontal, Sparkles } from 'lucide-react';
 import {
   DEFAULT_GARDEN_CONFIG,
   DEFAULT_POSTER_CONFIG,
@@ -90,7 +90,12 @@ export function LetterbloomStudio({
   });
   const [storageError, setStorageError] = useState<string | null>(null);
   const [hasUnsavedWork, setHasUnsavedWork] = useState(false);
+  const [is3D, setIs3D] = useState(false);
   const isVisible = useDocumentVisibility();
+
+  const is3DRef = useRef(false);
+  is3DRef.current = is3D;
+  const tilt3dRef = useRef({ yaw: 0, pitch: 0 });
 
   const appRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -587,6 +592,18 @@ export function LetterbloomStudio({
         caretPos: { x: caretPosRef.current.x, y: caretPosRef.current.y },
         caretH: 0.8 * S * loadProg,
         caretW: Math.max(2, 0.03 * S),
+        view3d: is3DRef.current
+          ? (() => {
+              const ptr = pointerRef.current;
+              const vw = Math.max(1, viewRef.current.w);
+              const vh = Math.max(1, viewRef.current.h);
+              const tYaw = ptr.active ? ((ptr.x / vw) * 2 - 1) * 0.85 : 0.22;
+              const tPitch = ptr.active ? ((ptr.y / vh) * 2 - 1) * 0.85 : -0.14;
+              tilt3dRef.current.yaw += (tYaw - tilt3dRef.current.yaw) * 0.12;
+              tilt3dRef.current.pitch += (tPitch - tilt3dRef.current.pitch) * 0.12;
+              return { yaw: tilt3dRef.current.yaw, pitch: tilt3dRef.current.pitch };
+            })()
+          : undefined,
       };
     },
     []
@@ -1316,6 +1333,20 @@ export function LetterbloomStudio({
                   style={{ borderColor: barLine, color: pal.type }}
                 >
                   + Poppy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIs3D((v) => !v)}
+                  aria-pressed={is3D}
+                  title="Toggle 3D depth parallax"
+                  className="inline-flex items-center gap-1 px-2.5 py-2 rounded-full border text-[11px] leading-none transition-colors"
+                  style={{
+                    borderColor: is3D ? pal.type : barLine,
+                    backgroundColor: is3D ? pal.type : 'transparent',
+                    color: is3D ? pal.bg : pal.type,
+                  }}
+                >
+                  <Box className="w-3 h-3" /> 3D
                 </button>
                 <button
                   type="button"
