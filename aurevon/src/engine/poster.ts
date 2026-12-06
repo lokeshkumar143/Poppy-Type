@@ -2,10 +2,8 @@ import { DEFAULT_POSTER_CONFIG, MOTION_PRESETS, POSTER_FORMATS, resolvePalette }
 import type {
   GardenConfig,
   LetterNode,
-  PhotoFitMode,
   PosterConfig,
   PosterLayer,
-  PosterPhotoLayer,
   PosterTextLayer,
   Stem,
 } from '../types/garden';
@@ -15,7 +13,7 @@ import {
   computeLayout,
   generateLetterGarden,
 } from './botanical';
-import { computePhotoDrawSize, easeOutCubic, lerp, mulberry32, smoothstep } from './math';
+import { easeOutCubic, lerp, mulberry32, smoothstep } from './math';
 import {
   type LetterRenderState,
   type RenderBackend,
@@ -493,139 +491,8 @@ function drawTextLayer(
   }
 }
 
-let photoMaskScratch: HTMLCanvasElement | null = null;
-
-function drawPhotoLayerCanvas(
-  c: CanvasRenderingContext2D,
-  img: HTMLImageElement,
-  layer: PosterPhotoLayer,
-  W: number,
-  H: number
-) {
-  const fitMode: PhotoFitMode = layer.fitMode ?? 'cover';
-  const maskShape = layer.maskShape ?? 'radial';
-  const feather = Math.max(0, Math.min(1, layer.feather ?? 0.65));
-  const blendMode = layer.blendMode ?? 'screen';
-  const blendStrength = Math.max(0, Math.min(1, layer.blendStrength ?? 0.85));
-  const effectiveAlpha = Math.max(0, Math.min(1, layer.opacity * blendStrength));
-  if (effectiveAlpha <= 0.005) return;
-
-  const { dw, dh } = computePhotoDrawSize(
-    img.naturalWidth,
-    img.naturalHeight,
-    W,
-    H,
-    fitMode,
-    layer.scale
-  );
-
-  const cx = W * (0.5 + layer.x);
-  const cy = H * (0.5 + layer.y);
-
-  // Use offscreen canvas to apply shape + feather alpha mask without erasing background
-  const offW = Math.max(2, Math.min(4096, Math.ceil(dw)));
-  const offH = Math.max(2, Math.min(4096, Math.ceil(dh)));
-  if (!photoMaskScratch && typeof document !== 'undefined') {
-    photoMaskScratch = document.createElement('canvas');
-  }
-
-  if (photoMaskScratch && (feather > 0.01 || maskShape !== 'rect')) {
-    photoMaskScratch.width = offW;
-    photoMaskScratch.height = offH;
-    const mctx = photoMaskScratch.getContext('2d');
-    if (mctx) {
-      mctx.clearRect(0, 0, offW, offH);
-      mctx.globalCompositeOperation = 'source-over';
-      mctx.drawImage(img, 0, 0, offW, offH);
-
-      mctx.globalCompositeOperation = 'destination-in';
-      const innerStop = Math.max(0, 1 - feather * 0.92);
-
-      if (maskShape === 'arch') {
-        // Clip arch silhouette first
-        mctx.save();
-        mctx.beginPath();
-        const rx = offW * 0.5;
-        const archR = Math.min(rx, offH * 0.45);
-        mctx.moveTo(0, offH);
-        mctx.lineTo(0, archR);
-        mctx.ellipse(rx, archR, rx, archR, 0, Math.PI, 0, false);
-        mctx.lineTo(offW, offH);
-        mctx.closePath();
-        if (feather > 0.02) {
-          mctx.translate(offW * 0.5, offH * 0.5);
-          mctx.scale(1, offH / Math.max(1, offW));
-          const grad = mctx.createRadialGradient(0, 0, offW * 0.5 * innerStop, 0, 0, offW * 0.52);
-          grad.addColorStop(0, 'rgba(255,255,255,1)');
-          grad.addColorStop(1, 'rgba(255,255,255,0)');
-          mctx.setTransform(1, 0, 0, 1, 0, 0);
-          mctx.fillStyle = grad;
-        } else {
-          mctx.fillStyle = '#fff';
-        }
-        mctx.fill();
-        mctx.restore();
-      } else if (maskShape === 'rect') {
-        if (feather > 0.02) {
-          mctx.save();
-          mctx.translate(offW * 0.5, offH * 0.5);
-          mctx.scale(1, offH / Math.max(1, offW));
-          const grad = mctx.createRadialGradient(0, 0, offW * 0.52 * innerStop, 0, 0, offW * 0.62);
-          grad.addColorStop(0, 'rgba(255,255,255,1)');
-          grad.addColorStop(1, 'rgba(255,255,255,0)');
-          mctx.fillStyle = grad;
-          mctx.fillRect(-offW, -offW, offW * 2, offW * 2);
-          mctx.restore();
-        }
-      } else {
-        // 'radial' or 'oval'
-        mctx.save();
-        mctx.translate(offW * 0.5, offH * 0.5);
-        const radius = offW * 0.5;
-        mctx.scale(1, offH / Math.max(1, offW));
-        const grad = mctx.createRadialGradient(
-          0,
-          0,
-          radius * (maskShape === 'oval' ? innerStop * 0.9 : innerStop * 0.85),
-          0,
-          0,
-          radius
-        );
-        grad.addColorStop(0, 'rgba(255,255,255,1)');
-        grad.addColorStop(1, feather > 0.02 ? 'rgba(255,255,255,0)' : 'rgba(255,255,255,1)');
-        mctx.fillStyle = grad;
-        mctx.beginPath();
-        mctx.arc(0, 0, radius, 0, Math.PI * 2);
-        mctx.fill();
-        mctx.restore();
-      }
-
-      c.save();
-      c.globalCompositeOperation = blendMode;
-      c.globalAlpha *= effectiveAlpha;
-      c.translate(cx, cy);
-      c.rotate((layer.rotation * Math.PI) / 180);
-      c.drawImage(photoMaskScratch, -dw * 0.5, -dh * 0.5, dw, dh);
-      c.restore();
-      return;
-    }
-  }
-
-  c.save();
-  c.globalCompositeOperation = blendMode;
-  c.globalAlpha *= effectiveAlpha;
-  c.translate(cx, cy);
-  c.rotate((layer.rotation * Math.PI) / 180);
-  c.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
-  c.restore();
-}
-
-export function hasVisiblePhotoLayer(posterConfig: PosterConfig): boolean {
-  return (posterConfig.layers || []).some((l) => l.visible && l.kind === 'photo');
-}
-
 /**
- * Renders a complete multi-layer poster composition (background + botanical/photo/text layers).
+ * Renders a complete multi-layer poster composition (background + botanical/text layers).
  */
 export function renderPosterComposition(
   bk: RenderBackend,
@@ -636,7 +503,6 @@ export function renderPosterComposition(
     transparentBg?: boolean;
     isReducedMotion?: boolean;
     gardenCache?: Map<number, PosterGardenData>;
-    photoCache?: Map<string, HTMLImageElement>;
   }
 ) {
   const { width: W, height: H } = getPosterDimensions(posterConfig);
@@ -681,37 +547,6 @@ export function renderPosterComposition(
         renderPosterFrame(bk, garden, gardenConfig, tMs, {
           transparentBg: true,
           isReducedMotion: options?.isReducedMotion,
-        });
-      }
-    } else if (layer.kind === 'photo') {
-      const img = options?.photoCache?.get(layer.imageDataUrl);
-      if (!bk.isSvg && bk.ctx) {
-        if (img && img.complete && img.naturalWidth > 0) {
-          drawPhotoLayerCanvas(bk.ctx, img, layer, W, H);
-        }
-      } else if (bk.isSvg && bk.drawPhoto) {
-        const natW = layer.naturalWidth || img?.naturalWidth || W;
-        const natH = layer.naturalHeight || img?.naturalHeight || H;
-        const { dw, dh } = computePhotoDrawSize(
-          natW,
-          natH,
-          W,
-          H,
-          layer.fitMode ?? 'cover',
-          layer.scale
-        );
-        const blendStrength = Math.max(0, Math.min(1, layer.blendStrength ?? 0.85));
-        bk.drawPhoto({
-          href: layer.imageDataUrl,
-          cx: W * (0.5 + layer.x),
-          cy: H * (0.5 + layer.y),
-          dw,
-          dh,
-          rotationDeg: layer.rotation,
-          opacity: layer.opacity * blendStrength,
-          blendMode: layer.blendMode ?? 'screen',
-          feather: layer.feather ?? 0.65,
-          maskShape: layer.maskShape ?? 'radial',
         });
       }
     } else if (layer.kind === 'text') {

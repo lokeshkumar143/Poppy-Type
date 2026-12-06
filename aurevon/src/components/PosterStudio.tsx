@@ -6,7 +6,6 @@ import {
   Copy,
   Eye,
   EyeOff,
-  ImagePlus,
   Lock,
   Plus,
   Redo2,
@@ -20,7 +19,6 @@ import {
 import {
   DEFAULT_POSTER_CONFIG,
   FLOWER_SPECIES,
-  isLightBg,
   MOTION_PRESETS,
   PALETTES,
   POSTER_FORMATS,
@@ -44,9 +42,6 @@ import { createCanvasBackend } from '../engine/renderer';
 import { useDocumentVisibility } from '../state/useDocumentVisibility';
 import type {
   GardenConfig,
-  PhotoBlendMode,
-  PhotoFitMode,
-  PhotoMaskShape,
   PosterConfig,
   PosterFormatId,
   PosterLayer,
@@ -74,11 +69,9 @@ export function PosterStudio({
   onSavePoster,
 }: PosterStudioProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const startAtRef = useRef<number>(performance.now());
   const abortRef = useRef<AbortController | null>(null);
   const gardenCacheRef = useRef<Map<number, PosterGardenData>>(new Map());
-  const photoCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
 
   const [subTab, setSubTab] = useState<StudioSubTab>('design');
   const [selectedLayerId, setSelectedLayerId] = useState<string>(
@@ -96,7 +89,6 @@ export function PosterStudio({
   const [progress, setProgress] = useState<{ cur: number; total: number } | null>(null);
   const [statusMsg, setStatusMsg] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string>('');
-  const [photoLoadedTick, setPhotoLoadedTick] = useState<number>(0);
   const isVisible = useDocumentVisibility();
 
   const dims = useMemo(() => getPosterDimensions(posterConfig), [posterConfig]);
@@ -126,18 +118,6 @@ export function PosterStudio({
     gardenConfig.fontSizeScale,
   ]);
 
-  // Preload any photo layer images
-  useEffect(() => {
-    layers.forEach((l) => {
-      if (l.kind === 'photo' && !photoCacheRef.current.has(l.imageDataUrl)) {
-        const img = new Image();
-        img.onload = () => setPhotoLoadedTick((t) => t + 1);
-        img.src = l.imageDataUrl;
-        photoCacheRef.current.set(l.imageDataUrl, img);
-      }
-    });
-  }, [layers]);
-
   useEffect(() => {
     startAtRef.current = performance.now();
   }, [gardenConfig.motionPreset]);
@@ -162,7 +142,6 @@ export function PosterStudio({
           transparentBg,
           isReducedMotion: reduced,
           gardenCache: gardenCacheRef.current,
-          photoCache: photoCacheRef.current,
         }
       );
     };
@@ -176,7 +155,7 @@ export function PosterStudio({
     };
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
-  }, [posterConfig, gardenConfig, transparentBg, isVisible, photoLoadedTick]);
+  }, [posterConfig, gardenConfig, transparentBg, isVisible]);
 
   const commitChange = (patch: Partial<PosterConfig>) => {
     setUndoStack((prev) => [...prev.slice(-29), posterConfig]);
@@ -287,66 +266,6 @@ export function PosterStudio({
     setSelectedLayerId(bLayer.id);
   };
 
-  const handlePhotoLayerUpload = (file: File) => {
-    if (!['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(file.type.toLowerCase())) {
-      setErrorMsg('Please select a JPG, PNG, or WebP image for the photo layer.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        const dataUrl = reader.result;
-        const probe = new Image();
-        const finalize = (naturalWidth?: number, naturalHeight?: number) => {
-          const defaultBlend: PhotoBlendMode = isLightBg(posterConfig.bgColor || pal.bg)
-            ? 'multiply'
-            : 'screen';
-          const pLayer: PosterLayer = {
-            id: `layer-photo-${Date.now()}`,
-            name: file.name.replace(/\.[^.]+$/, '').slice(0, 18) || 'Photo Layer',
-            kind: 'photo',
-            visible: true,
-            locked: false,
-            x: 0,
-            y: 0,
-            scale: 1,
-            rotation: 0,
-            opacity: 0.68,
-            imageDataUrl: dataUrl,
-            naturalWidth,
-            naturalHeight,
-            blendMode: defaultBlend,
-            blendStrength: 0.85,
-            feather: 0.65,
-            maskShape: 'radial',
-            fitMode: 'cover',
-          };
-          // Place photo behind hero botanical/text layers so wordmark & blooms stay sharp and central
-          const firstHeroIdx = layers.findIndex(
-            (l) => l.kind === 'botanical' || l.kind === 'text'
-          );
-          const nextLayers = [...layers];
-          if (firstHeroIdx >= 0) {
-            nextLayers.splice(firstHeroIdx, 0, pLayer);
-          } else {
-            nextLayers.push(pLayer);
-          }
-          commitChange({ layers: nextLayers });
-          setSelectedLayerId(pLayer.id);
-          setStatusMsg('Blended photo behind botanical wordmark.');
-        };
-        probe.onload = () => {
-          photoCacheRef.current.set(dataUrl, probe);
-          setPhotoLoadedTick((t) => t + 1);
-          finalize(probe.naturalWidth || undefined, probe.naturalHeight || undefined);
-        };
-        probe.onerror = () => finalize();
-        probe.src = dataUrl;
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
   const cancelExport = () => abortRef.current?.abort();
 
   const runRasterExport = async (format: 'png' | 'jpeg') => {
@@ -362,7 +281,6 @@ export function PosterStudio({
           scale: exportScale,
           quality: jpegQuality,
           transparentBg,
-          photoCache: photoCacheRef.current,
         }
       );
       setStatusMsg(`Saved ${dims.width * exportScale}×${dims.height * exportScale} ${format.toUpperCase()}.`);
@@ -377,7 +295,6 @@ export function PosterStudio({
     try {
       exportPosterCompositionSvg(posterConfig, gardenConfig, performance.now() - startAtRef.current, {
         transparentBg,
-        photoCache: photoCacheRef.current,
       });
       setStatusMsg('Saved vector SVG.');
     } catch (err) {
@@ -397,7 +314,6 @@ export function PosterStudio({
       const res = await exportPosterCompositionVideo(posterConfig, gardenConfig, {
         fps: exportFps,
         qualityMbps: exportBitrate,
-        photoCache: photoCacheRef.current,
         signal: ac.signal,
         onProgress: (cur, total) => setProgress({ cur, total }),
       });
@@ -427,7 +343,6 @@ export function PosterStudio({
       const total = await exportPosterCompositionFramesZip(posterConfig, gardenConfig, {
         fps: exportFps,
         transparentBg,
-        photoCache: photoCacheRef.current,
         signal: ac.signal,
         onProgress: (cur, tot) => setProgress({ cur, total: tot }),
       });
@@ -493,18 +408,6 @@ export function PosterStudio({
 
   return (
     <div className="h-full bg-[#111110] text-[#EDEDED] font-mono-ui text-xs tracking-[0.03em] flex flex-col md:grid md:grid-cols-[minmax(320px,380px)_1fr] overflow-y-auto md:overflow-hidden">
-      <input
-        ref={photoInputRef}
-        type="file"
-        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) handlePhotoLayerUpload(f);
-          e.target.value = '';
-        }}
-        className="hidden"
-      />
-
       {/* Left Studio Panel */}
       <aside className="order-2 md:order-1 bg-[#161615] border-t md:border-t-0 md:border-r border-[#262624] flex flex-col md:overflow-hidden md:pt-24 lg:pt-16">
         <div className="px-5 py-4 border-b border-[#262624] flex items-center justify-between gap-2">
@@ -790,7 +693,7 @@ export function PosterStudio({
           {subTab === 'layers' && (
             <div className="space-y-5">
               {/* Add Layer Actions */}
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={addTextLayer}
@@ -804,13 +707,6 @@ export function PosterStudio({
                   className="py-2 px-2 rounded-xl border border-[#2E2E2C] hover:border-white text-[11px] inline-flex items-center justify-center gap-1"
                 >
                   <Plus className="w-3.5 h-3.5" /> + Bloom
-                </button>
-                <button
-                  type="button"
-                  onClick={() => photoInputRef.current?.click()}
-                  className="py-2 px-2 rounded-xl border border-[#2E2E2C] hover:border-white text-[11px] inline-flex items-center justify-center gap-1"
-                >
-                  <ImagePlus className="w-3.5 h-3.5" /> + Photo
                 </button>
               </div>
 
@@ -888,114 +784,6 @@ export function PosterStudio({
                       <SliderField label="Scale" value={selectedLayer.scale} min={0.3} max={2.5} step={0.05} display={`${Math.round(selectedLayer.scale * 100)}%`} onChange={(v) => updateLayer(selectedLayer.id, { scale: v })} />
                       <SliderField label="Rotation" value={selectedLayer.rotation} min={-180} max={180} step={1} display={`${selectedLayer.rotation}°`} onChange={(v) => updateLayer(selectedLayer.id, { rotation: v })} />
                       <SliderField label="Opacity" value={selectedLayer.opacity} min={0} max={1} step={0.05} display={`${Math.round(selectedLayer.opacity * 100)}%`} onChange={(v) => updateLayer(selectedLayer.id, { opacity: v })} />
-
-                      {selectedLayer.kind === 'photo' && (
-                        <div className="space-y-3 pt-3 border-t border-[#262624]">
-                          <label className="block space-y-1">
-                            <span className="text-[10px] uppercase tracking-[0.06em] text-[#8C8C88]">
-                              Blend mode
-                            </span>
-                            <select
-                              value={selectedLayer.blendMode ?? 'screen'}
-                              onChange={(e) =>
-                                updateLayer(selectedLayer.id, {
-                                  blendMode: e.target.value as PhotoBlendMode,
-                                })
-                              }
-                              className="w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2.5 py-1.5 text-xs text-white"
-                            >
-                              <option value="source-over">Normal</option>
-                              <option value="multiply">Multiply</option>
-                              <option value="screen">Screen</option>
-                              <option value="overlay">Overlay</option>
-                              <option value="soft-light">Soft Light</option>
-                              <option value="darken">Darken</option>
-                              <option value="lighten">Lighten</option>
-                            </select>
-                          </label>
-
-                          <SliderField
-                            label="Blend strength"
-                            value={selectedLayer.blendStrength ?? 0.85}
-                            min={0}
-                            max={1}
-                            step={0.05}
-                            display={`${Math.round((selectedLayer.blendStrength ?? 0.85) * 100)}%`}
-                            onChange={(v) => updateLayer(selectedLayer.id, { blendStrength: v })}
-                          />
-                          <SliderField
-                            label="Edge feather"
-                            value={selectedLayer.feather ?? 0.65}
-                            min={0}
-                            max={1}
-                            step={0.05}
-                            display={`${Math.round((selectedLayer.feather ?? 0.65) * 100)}%`}
-                            onChange={(v) => updateLayer(selectedLayer.id, { feather: v })}
-                          />
-
-                          <div className="space-y-1">
-                            <span className="text-[10px] uppercase tracking-[0.06em] text-[#8C8C88]">
-                              Mask shape
-                            </span>
-                            <div className="grid grid-cols-4 gap-1.5">
-                              {(['radial', 'oval', 'arch', 'rect'] as PhotoMaskShape[]).map((ms) => (
-                                <button
-                                  key={ms}
-                                  type="button"
-                                  onClick={() => updateLayer(selectedLayer.id, { maskShape: ms })}
-                                  aria-pressed={(selectedLayer.maskShape ?? 'radial') === ms}
-                                  className={`py-1.5 rounded-lg border text-[10px] capitalize ${
-                                    (selectedLayer.maskShape ?? 'radial') === ms
-                                      ? 'border-white bg-[#1E1E1C] text-white'
-                                      : 'border-[#2E2E2C] text-[#8C8C88]'
-                                  }`}
-                                >
-                                  {ms}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-
-                          <div className="space-y-1">
-                            <span className="text-[10px] uppercase tracking-[0.06em] text-[#8C8C88]">
-                              Frame fit
-                            </span>
-                            <div className="grid grid-cols-3 gap-1.5">
-                              {(['cover', 'contain', 'fill'] as PhotoFitMode[]).map((fm) => (
-                                <button
-                                  key={fm}
-                                  type="button"
-                                  onClick={() => updateLayer(selectedLayer.id, { fitMode: fm })}
-                                  aria-pressed={(selectedLayer.fitMode ?? 'cover') === fm}
-                                  className={`py-1.5 rounded-lg border text-[10px] capitalize ${
-                                    (selectedLayer.fitMode ?? 'cover') === fm
-                                      ? 'border-white bg-[#1E1E1C] text-white'
-                                      : 'border-[#2E2E2C] text-[#8C8C88]'
-                                  }`}
-                                >
-                                  {fm}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateLayer(selectedLayer.id, {
-                                x: 0,
-                                y: 0,
-                                scale: 1,
-                                rotation: 0,
-                                fitMode: 'cover',
-                              })
-                            }
-                            className="w-full py-1.5 rounded-lg border border-[#2E2E2C] text-[10px] text-[#CFCFC9] hover:border-white hover:text-white"
-                          >
-                            Center &amp; reset fit
-                          </button>
-                        </div>
-                      )}
 
                       {selectedLayer.kind === 'text' && (
                         <div className="space-y-3 pt-3 border-t border-[#262624]">

@@ -233,7 +233,6 @@ export async function exportPosterCompositionRaster(
     scale?: number;
     quality?: number;
     transparentBg?: boolean;
-    photoCache?: Map<string, HTMLImageElement>;
   }
 ): Promise<Blob> {
   const scale = options.scale ?? 1;
@@ -247,7 +246,6 @@ export async function exportPosterCompositionRaster(
     octx.setTransform(scale, 0, 0, scale, 0, 0);
     renderPosterComposition(createCanvasBackend(octx), posterConfig, gardenConfig, tMs, {
       transparentBg: options.format === 'png' && options.transparentBg,
-      photoCache: options.photoCache,
     });
     const mime = options.format === 'jpeg' ? 'image/jpeg' : 'image/png';
     const rawBlob = await new Promise<Blob | null>((resolve) =>
@@ -267,7 +265,7 @@ export function exportPosterCompositionSvg(
   posterConfig: PosterConfig,
   gardenConfig: GardenConfig,
   tMs: number,
-  options: { transparentBg?: boolean; photoCache?: Map<string, HTMLImageElement> }
+  options: { transparentBg?: boolean }
 ): Blob {
   const dims = getPosterDimensions(posterConfig);
   const pal = resolvePalette(gardenConfig);
@@ -275,7 +273,6 @@ export function exportPosterCompositionSvg(
   const svgBk = createSvgBackend(dims.width, dims.height, options.transparentBg ? null : bg);
   renderPosterComposition(svgBk, posterConfig, gardenConfig, tMs, {
     transparentBg: options.transparentBg,
-    photoCache: options.photoCache,
   });
   const blob = validateBlob(
     new Blob([svgBk.toSvgString()], { type: 'image/svg+xml;charset=utf-8' }),
@@ -292,7 +289,6 @@ export async function exportPosterCompositionVideo(
   options: {
     fps?: number;
     qualityMbps?: number;
-    photoCache?: Map<string, HTMLImageElement>;
     onProgress?: (frame: number, total: number) => void;
     signal?: AbortSignal;
   }
@@ -355,7 +351,6 @@ export async function exportPosterCompositionVideo(
       }
       renderPosterComposition(bk, posterConfig, gardenConfig, (f / fps) * 1000, {
         gardenCache,
-        photoCache: options.photoCache,
       });
       if (track && typeof track.requestFrame === 'function') {
         track.requestFrame();
@@ -382,7 +377,6 @@ export async function exportPosterCompositionFramesZip(
   options: {
     fps?: number;
     transparentBg?: boolean;
-    photoCache?: Map<string, HTMLImageElement>;
     onProgress?: (frame: number, total: number) => void;
     signal?: AbortSignal;
   }
@@ -409,7 +403,6 @@ export async function exportPosterCompositionFramesZip(
       renderPosterComposition(bk, posterConfig, gardenConfig, (f / fps) * 1000, {
         transparentBg: options.transparentBg,
         gardenCache,
-        photoCache: options.photoCache,
       });
       const blob = await new Promise<Blob | null>((r) => off.toBlob(r, 'image/png'));
       if (!blob || blob.size === 0) throw new Error(`Failed to encode frame ${f + 1}`);

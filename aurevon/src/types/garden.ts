@@ -100,31 +100,7 @@ export interface PosterTextLayer extends PosterLayerBase {
   color: string | null;
 }
 
-export type PhotoBlendMode =
-  | 'source-over'
-  | 'multiply'
-  | 'screen'
-  | 'overlay'
-  | 'soft-light'
-  | 'darken'
-  | 'lighten';
-
-export type PhotoMaskShape = 'radial' | 'oval' | 'rect' | 'arch';
-export type PhotoFitMode = 'cover' | 'contain' | 'fill';
-
-export interface PosterPhotoLayer extends PosterLayerBase {
-  kind: 'photo';
-  imageDataUrl: string;
-  naturalWidth?: number;
-  naturalHeight?: number;
-  blendMode?: PhotoBlendMode;
-  blendStrength?: number; // 0 to 1
-  feather?: number; // 0 to 1
-  maskShape?: PhotoMaskShape;
-  fitMode?: PhotoFitMode;
-}
-
-export type PosterLayer = PosterBotanicalLayer | PosterTextLayer | PosterPhotoLayer;
+export type PosterLayer = PosterBotanicalLayer | PosterTextLayer;
 
 export interface PosterConfig {
   words: string;

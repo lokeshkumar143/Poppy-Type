@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 
 import {
   clamp,
-  computePhotoDrawSize,
   easeOutCubic,
   hash2,
   lerp,
@@ -156,18 +155,4 @@ test('flower species and discover templates are complete and valid', () => {
   for (const sample of DISCOVER_SAMPLES) {
     assert.ok(validSpecies.has(sample.species), `Invalid species on ${sample.id}`);
   }
-});
-
-test('computePhotoDrawSize handles cover, contain, and fill cleanly', () => {
-  const cov = computePhotoDrawSize(1000, 1000, 1170, 2532, 'cover', 1);
-  assert.equal(cov.dw, 2532);
-  assert.equal(cov.dh, 2532);
-
-  const con = computePhotoDrawSize(1000, 1000, 1170, 2532, 'contain', 1);
-  assert.equal(con.dw, 1170);
-  assert.equal(con.dh, 1170);
-
-  const fill = computePhotoDrawSize(1000, 1000, 1170, 2532, 'fill', 1);
-  assert.equal(fill.dw, 1170);
-  assert.equal(fill.dh, 2532);
 });
