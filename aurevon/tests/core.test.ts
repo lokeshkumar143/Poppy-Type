@@ -22,15 +22,7 @@ import {
   PALETTES,
   resolvePalette,
 } from '../src/data/palettes.ts';
-import {
-  DEFAULT_PORTRAIT_CONFIG,
-  PORTRAIT_LAYOUTS,
-} from '../src/types/portrait.ts';
 import { buildStoredZip, slugifyWords } from '../src/engine/zip.ts';
-import {
-  computeSaliencyAnalysis,
-  isPointProtected,
-} from '../src/engine/subjectMask.ts';
 import {
   createHistoryState,
   pushSnapshot,
@@ -74,7 +66,6 @@ test('math helpers clamp, lerp, smoothstep, easeOutCubic, springScale', () => {
 test('navigation hash parsing and initial section resolution', () => {
   assert.equal(parseSectionFromHash('#type'), 'type');
   assert.equal(parseSectionFromHash('#poster'), 'poster');
-  assert.equal(parseSectionFromHash('#portrait'), 'portrait');
   assert.equal(parseSectionFromHash('#discover'), 'discover');
   assert.equal(parseSectionFromHash('#garden'), 'library');
   assert.equal(parseSectionFromHash('#unknown'), null);
@@ -82,7 +73,7 @@ test('navigation hash parsing and initial section resolution', () => {
   assert.equal(getHashForSection('library'), '#garden');
   assert.equal(resolveInitialSection('', false), 'intro');
   assert.equal(resolveInitialSection('', true), 'type');
-  assert.equal(resolveInitialSection('#portrait', false), 'portrait');
+  assert.equal(resolveInitialSection('#poster', false), 'poster');
 });
 
 test('palette resolution and light background detection', () => {
@@ -113,45 +104,6 @@ test('slugifyWords and buildStoredZip generate valid ZIP structure', async () =>
   assert.equal(view.getUint32(buf.length - 22, true), 0x06054b50);
 });
 
-test('computeSaliencyAnalysis detects center subject and transparent cutouts', () => {
-  const w = 32;
-  const h = 32;
-  const opaque = new Uint8ClampedArray(w * h * 4);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
-      const inCenter = Math.hypot(x - 16, y - 14) < 8;
-      opaque[i] = inCenter ? 220 : 20;
-      opaque[i + 1] = inCenter ? 160 : 25;
-      opaque[i + 2] = inCenter ? 140 : 20;
-      opaque[i + 3] = 255;
-    }
-  }
-  const sal = computeSaliencyAnalysis(opaque, w, h);
-  assert.equal(sal.method, 'saliency-mask');
-  assert.equal(sal.hasTransparency, false);
-  assert.ok(sal.centerX > 0.35 && sal.centerX < 0.65);
-
-  const cutout = new Uint8ClampedArray(w * h * 4);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
-      const inCenter = Math.hypot(x - 16, y - 16) < 7;
-      cutout[i] = 200;
-      cutout[i + 1] = 180;
-      cutout[i + 2] = 170;
-      cutout[i + 3] = inCenter ? 255 : 0;
-    }
-  }
-  const alphaRes = computeSaliencyAnalysis(cutout, w, h);
-  assert.equal(alphaRes.method, 'alpha-cutout');
-  assert.equal(alphaRes.hasTransparency, true);
-
-  const analysis = { ...sal, faceBoxes: [] };
-  assert.equal(isPointProtected(sal.centerX, sal.centerY, analysis, 1, 0, 0), true);
-  assert.equal(isPointProtected(0.02, 0.02, analysis, 1, 0, 0), false);
-});
-
 test('history stack supports push, undo, and redo', () => {
   let h = createHistoryState();
   h = pushSnapshot(h, { text: '', seed: 1 });
@@ -166,7 +118,7 @@ test('history stack supports push, undo, and redo', () => {
 });
 
 test('filterAndSortCreations filters by kind/query and sorts properly', () => {
-  const mk = (id: string, title: string, kind: 'garden' | 'poster' | 'portrait', ts: number) => ({
+  const mk = (id: string, title: string, kind: 'garden' | 'poster', ts: number) => ({
     id,
     title,
     kind,
@@ -179,21 +131,17 @@ test('filterAndSortCreations filters by kind/query and sorts properly', () => {
   });
   const items = [
     mk('1', 'Zebra Bloom', 'garden', 100),
-    mk('2', 'Alpha Portrait', 'portrait', 300),
+    mk('2', 'Alpha Garden', 'garden', 300),
     mk('3', 'Meadow Poster', 'poster', 200),
   ];
 
-  assert.equal(filterAndSortCreations(items, '', 'portrait', 'newest').length, 1);
+  assert.equal(filterAndSortCreations(items, '', 'poster', 'newest').length, 1);
   assert.equal(filterAndSortCreations(items, 'meadow', 'all', 'newest')[0].id, '3');
   assert.equal(filterAndSortCreations(items, '', 'all', 'oldest')[0].id, '1');
   assert.equal(filterAndSortCreations(items, '', 'all', 'title')[0].id, '2');
 });
 
-test('portrait and poster layout configs have valid dimensions and defaults', () => {
+test('poster default config has valid botanical layer', () => {
   assert.equal(DEFAULT_POSTER_CONFIG.layers.length, 1);
   assert.equal(DEFAULT_POSTER_CONFIG.layers[0].kind, 'botanical');
-  PORTRAIT_LAYOUTS.forEach((l) => {
-    assert.ok(l.width >= 320 && l.height >= 320);
-  });
-  assert.equal(DEFAULT_PORTRAIT_CONFIG.protectSubject, true);
 });
