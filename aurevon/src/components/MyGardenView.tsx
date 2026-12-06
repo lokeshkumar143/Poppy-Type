@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Copy, Download, Edit3, LayoutGrid, List, Lock, Search, Trash2 } from 'lucide-react';
 import { DEFAULT_POSTER_CONFIG } from '../data/palettes';
 import { downloadBlob, exportPosterCompositionRaster, slugifyWords } from '../engine/export';
-import { renderPortraitArtwork } from '../engine/portraitEngine';
 import {
   filterAndSortCreations,
   getCreationFullBlob,
@@ -131,24 +130,7 @@ export function MyGardenView({
       }
 
       // 2. Otherwise regenerate directly at full target resolution
-      if (c.kind === 'portrait' && c.portraitState?.imageDataUrl) {
-        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-          const el = new Image();
-          el.onload = () => resolve(el);
-          el.onerror = () => reject(new Error('Could not load saved portrait source image.'));
-          el.src = c.portraitState!.imageDataUrl;
-        });
-        const off = document.createElement('canvas');
-        try {
-          renderPortraitArtwork(off, img, c.portraitState.config, 1);
-          const blob = await new Promise<Blob | null>((r) => off.toBlob(r, 'image/png'));
-          if (!blob) throw new Error('Failed to encode full-resolution PNG.');
-          downloadBlob(blob, `${slug}-${off.width}x${off.height}.png`);
-        } finally {
-          off.width = 0;
-          off.height = 0;
-        }
-      } else if (c.kind === 'poster' && c.posterConfig) {
+      if (c.kind === 'poster' && c.posterConfig) {
         await exportPosterCompositionRaster(c.posterConfig, c.config, 10000, {
           format: 'png',
           scale: 1,
@@ -231,7 +213,7 @@ export function MyGardenView({
               </div>
 
               <div className="inline-flex items-center p-1 gap-1 rounded-full bg-[#161615] border border-[#262624]">
-                {(['all', 'garden', 'portrait', 'poster'] as LibraryFilterKind[]).map((fk) => (
+                {(['all', 'garden', 'poster'] as LibraryFilterKind[]).map((fk) => (
                   <button
                     key={fk}
                     type="button"

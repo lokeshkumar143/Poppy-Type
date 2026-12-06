@@ -37,10 +37,7 @@ export default function App() {
   const handleEnterComplete = (dest: IntroDestination) => {
     savePrefs({ hasVisited: true });
     setPrefs((p) => ({ ...p, hasVisited: true }));
-    if (dest === 'portrait') {
-      setOpenTutorialOnEnter(false);
-      navigateSection('portrait');
-    } else if (dest === 'discover') {
+    if (dest === 'discover') {
       setOpenTutorialOnEnter(false);
       navigateSection('discover');
     } else if (dest === 'library') {

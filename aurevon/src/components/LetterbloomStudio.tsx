@@ -45,8 +45,6 @@ import type {
   PosterConfig,
   SavedCreation,
 } from '../types/garden';
-import { DEFAULT_PORTRAIT_CONFIG, type PortraitConfig } from '../types/portrait';
-import { BloomPortraitStudio } from './BloomPortraitStudio';
 import { DiscoverView } from './DiscoverView';
 import { MyGardenView } from './MyGardenView';
 import { OnboardingModal } from './OnboardingModal';
@@ -55,7 +53,7 @@ import { PosterStudio } from './PosterStudio';
 import { SettingsModal } from './SettingsModal';
 import { Toast } from './ui/Toast';
 
-export type StudioTab = 'type' | 'poster' | 'portrait' | 'discover' | 'library';
+export type StudioTab = 'type' | 'poster' | 'discover' | 'library';
 
 interface LetterbloomStudioProps {
   activeTab: StudioTab;
@@ -91,8 +89,6 @@ export function LetterbloomStudio({
     quotaBytes: null,
   });
   const [storageError, setStorageError] = useState<string | null>(null);
-  const [portraitImageDataUrl, setPortraitImageDataUrl] = useState<string | null>(null);
-  const [portraitConfig, setPortraitConfig] = useState<PortraitConfig>(DEFAULT_PORTRAIT_CONFIG);
   const [hasUnsavedWork, setHasUnsavedWork] = useState(false);
   const isVisible = useDocumentVisibility();
 
@@ -947,35 +943,6 @@ export function LetterbloomStudio({
     }
   };
 
-  const handleSavePortrait = async (
-    blobs: { sourceBlob: Blob; thumbnailBlob: Blob; fullResBlob: Blob },
-    pCfg: PortraitConfig
-  ) => {
-    const title = (pCfg.words || 'bloom portrait').trim().slice(0, 32);
-    const creation: SavedCreation = {
-      id: `portrait-${Date.now()}`,
-      title,
-      kind: 'portrait',
-      text: pCfg.words,
-      seed: pCfg.seed,
-      config: { ...gardenConfig },
-      portraitState: { imageDataUrl: '', config: pCfg },
-      thumbnailDataUrl: '',
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-    try {
-      await saveCreation(creation, blobs);
-      await refreshLibrary();
-      setHasUnsavedWork(false);
-      showToast('Saved portrait to My Garden');
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to save portrait.';
-      setStorageError(message);
-      throw err instanceof Error ? err : new Error(message);
-    }
-  };
-
   const switchTab = (next: StudioTab) => {
     if (next === 'poster') {
       const typed = typedTextMirror.trim();
@@ -1084,7 +1051,6 @@ export function LetterbloomStudio({
               [
                 ['type', 'Type'],
                 ['poster', 'Poster'],
-                ['portrait', 'Portrait'],
                 ['discover', 'Discover'],
                 ['library', 'My Garden'],
               ] as Array<[StudioTab, string]>
@@ -1400,22 +1366,6 @@ export function LetterbloomStudio({
         />
       )}
 
-      {tab === 'portrait' && (
-        <BloomPortraitStudio
-          imageDataUrl={portraitImageDataUrl}
-          config={portraitConfig}
-          onImageChange={(url) => {
-            setPortraitImageDataUrl(url);
-            if (url) setHasUnsavedWork(true);
-          }}
-          onConfigChange={(cfg) => {
-            setPortraitConfig(cfg);
-            setHasUnsavedWork(true);
-          }}
-          onSavePortrait={handleSavePortrait}
-        />
-      )}
-
       {tab === 'discover' && (
         <DiscoverView
           onSelectSample={(text, seed, cfg) => {
@@ -1438,11 +1388,7 @@ export function LetterbloomStudio({
           onOpen={(c) => {
             configRef.current = c.config;
             setGardenConfig(c.config);
-            if (c.kind === 'portrait' && c.portraitState) {
-              setPortraitImageDataUrl(c.portraitState.imageDataUrl);
-              setPortraitConfig(c.portraitState.config);
-              onTabChange('portrait');
-            } else if (c.kind === 'poster' && c.posterConfig) {
+            if (c.kind === 'poster' && c.posterConfig) {
               setPosterConfig(c.posterConfig);
               onTabChange('poster');
             } else {

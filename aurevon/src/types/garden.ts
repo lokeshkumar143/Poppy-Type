@@ -113,15 +113,11 @@ export interface PosterConfig {
 export interface SavedCreation {
   id: string;
   title: string;
-  kind: 'garden' | 'poster' | 'portrait';
+  kind: 'garden' | 'poster';
   text: string;
   seed: number;
   config: GardenConfig;
   posterConfig?: PosterConfig;
-  portraitState?: {
-    imageDataUrl: string;
-    config: import('./portrait').PortraitConfig;
-  };
   thumbnailDataUrl: string;
   hasFullResBlob?: boolean;
   createdAt: number;

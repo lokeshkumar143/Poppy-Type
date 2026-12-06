@@ -13,13 +13,13 @@ const STEPS = [
   },
   {
     num: '02',
-    title: 'Upload a Photograph',
-    desc: 'Open Portrait Studio to drag, drop, or select a JPG, PNG, or WebP photo—processed 100% locally in your browser.',
+    title: 'Customize Styles & Wind',
+    desc: 'Open Customize to switch between 6 botanical composition styles, 10 palettes, wind intensity, and growth speed.',
   },
   {
     num: '03',
-    title: 'Transform into Bloom Art',
-    desc: 'Choose from 6 botanical styles with face/subject protection, tone controls, and interactive Before/After comparison.',
+    title: 'Click & Double-Click',
+    desc: 'Click anywhere on the canvas to summon a white butterfly; double-click to plant a free-standing poppy.',
   },
   {
     num: '04',

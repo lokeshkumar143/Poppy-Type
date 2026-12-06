@@ -4,7 +4,7 @@ import { Flower2 } from 'lucide-react';
 const ENTRANCE_EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const OVERLAY_EASE = 'cubic-bezier(0.76, 0, 0.24, 1)';
 
-export type IntroDestination = 'garden' | 'portrait' | 'discover' | 'library' | 'tutorial';
+export type IntroDestination = 'garden' | 'discover' | 'library' | 'tutorial';
 
 interface NavbarProps {
   exiting?: boolean;
@@ -13,7 +13,6 @@ interface NavbarProps {
 
 const NAV_ITEMS: Array<{ label: string; dest: IntroDestination }> = [
   { label: 'Enter Letterbloom', dest: 'garden' },
-  { label: 'Bloom Portrait', dest: 'portrait' },
   { label: 'Discover', dest: 'discover' },
   { label: 'My Garden', dest: 'library' },
   { label: 'How It Works', dest: 'tutorial' },

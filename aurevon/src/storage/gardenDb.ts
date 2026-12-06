@@ -165,7 +165,6 @@ export async function listCreations(): Promise<SavedCreation[]> {
 
       const hydrated = items.map((item) => {
         const thumbBlob = blobMap.get(`${item.id}:thumb`);
-        const srcBlob = blobMap.get(`${item.id}:source`);
         const fullBlob = blobMap.get(`${item.id}:full`);
         const next: SavedCreation = {
           ...item,
@@ -173,12 +172,6 @@ export async function listCreations(): Promise<SavedCreation[]> {
         };
         if (thumbBlob) {
           next.thumbnailDataUrl = URL.createObjectURL(thumbBlob);
-        }
-        if (srcBlob && next.portraitState) {
-          next.portraitState = {
-            ...next.portraitState,
-            imageDataUrl: URL.createObjectURL(srcBlob),
-          };
         }
         return next;
       });
@@ -210,10 +203,6 @@ export function saveCreation(creation: SavedCreation, blobs?: CreationBlobs): Pr
         ...creation,
         thumbnailDataUrl: blobs?.thumbnailBlob ? '' : creation.thumbnailDataUrl,
         hasFullResBlob: Boolean(blobs?.fullResBlob) || creation.hasFullResBlob,
-        portraitState:
-          blobs?.sourceBlob && creation.portraitState
-            ? { ...creation.portraitState, imageDataUrl: '' }
-            : creation.portraitState,
       };
 
       cStore.put(cleanMeta);
@@ -380,7 +369,7 @@ export function clearAllCreations(): Promise<void> {
   });
 }
 
-export type LibraryFilterKind = 'all' | 'garden' | 'portrait' | 'poster';
+export type LibraryFilterKind = 'all' | 'garden' | 'poster';
 export type LibrarySortOrder = 'newest' | 'oldest' | 'title';
 
 export function filterAndSortCreations(
