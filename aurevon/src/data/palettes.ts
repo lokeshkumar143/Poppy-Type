@@ -366,19 +366,53 @@ export const DEFAULT_POSTER_CONFIG: PosterConfig = {
   ],
 };
 
-export function resolvePalette(config: GardenConfig): Palette {
-  const base = PALETTES[config.paletteIdx] || PALETTES[0];
+export function isLightBg(hex: string): boolean {
+  const clean = hex.replace('#', '').trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  if (full.length < 6) return false;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return false;
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150;
+}
+
+export function ensureContrastPalette(
+  pal: Palette,
+  bgHex: string,
+  hasCustomType = false
+): Palette {
+  const bgLight = isLightBg(bgHex);
+  const typeLight = isLightBg(pal.type);
+  const nextType =
+    !hasCustomType && bgLight === typeLight ? (bgLight ? '#181816' : '#FAF7F2') : pal.type;
+  const stemLight = isLightBg(pal.stem);
+  const nextStem = bgLight && stemLight ? '#556B52' : !bgLight && !stemLight ? pal.stem : pal.stem;
+  const flowerTooLight = bgLight && isLightBg(pal.flower) && pal.flower.toLowerCase() === '#ffffff';
+  const nextFlower = flowerTooLight ? '#D9603A' : pal.flower;
   return {
-    ...base,
-    bg: config.customBg || base.bg,
-    flower: config.customFlower || base.flower,
-    type: config.customType || base.type,
+    ...pal,
+    bg: bgHex,
+    type: nextType,
+    stem: nextStem,
+    flower: nextFlower,
   };
 }
 
-export function isLightBg(hex: string): boolean {
-  const clean = hex.replace('#', '');
-  if (clean.length < 2) return false;
-  const r = parseInt(clean.slice(0, 2), 16);
-  return r > 140;
+export function resolvePalette(config: GardenConfig): Palette {
+  const base = PALETTES[config.paletteIdx] || PALETTES[0];
+  const bg = config.customBg || base.bg;
+  const raw: Palette = {
+    ...base,
+    bg,
+    flower: config.customFlower || base.flower,
+    type: config.customType || base.type,
+  };
+  return ensureContrastPalette(raw, bg, Boolean(config.customType));
 }

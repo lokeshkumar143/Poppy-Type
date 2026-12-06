@@ -19,6 +19,7 @@ import {
   DEFAULT_GARDEN_CONFIG,
   DEFAULT_POSTER_CONFIG,
   DISCOVER_SAMPLES,
+  ensureContrastPalette,
   FLOWER_SPECIES,
   isLightBg,
   PALETTES,
@@ -147,6 +148,16 @@ test('filterAndSortCreations filters by kind/query and sorts properly', () => {
 test('poster default config has valid botanical layer', () => {
   assert.equal(DEFAULT_POSTER_CONFIG.layers.length, 1);
   assert.equal(DEFAULT_POSTER_CONFIG.layers[0].kind, 'botanical');
+});
+
+test('ensureContrastPalette adapts light text to dark ink on white background', () => {
+  assert.equal(isLightBg('#FFFFFF'), true);
+  assert.equal(isLightBg('#fff'), true);
+  assert.equal(isLightBg('#111110'), false);
+  const adapted = ensureContrastPalette(PALETTES[0], '#FFFFFF', false);
+  assert.equal(adapted.type, '#181816');
+  const preserved = ensureContrastPalette(PALETTES[0], '#FFFFFF', true);
+  assert.equal(preserved.type, PALETTES[0].type);
 });
 
 test('poster creative presets cover all backdrop, frame, and ambient styles', () => {

@@ -1,4 +1,11 @@
-import { DEFAULT_POSTER_CONFIG, isLightBg, MOTION_PRESETS, POSTER_FORMATS, resolvePalette } from '../data/palettes';
+import {
+  DEFAULT_POSTER_CONFIG,
+  ensureContrastPalette,
+  isLightBg,
+  MOTION_PRESETS,
+  POSTER_FORMATS,
+  resolvePalette,
+} from '../data/palettes';
 import type {
   GardenConfig,
   LetterNode,
@@ -239,7 +246,7 @@ export function renderPosterFrame(
   garden: PosterGardenData,
   gardenConfig: GardenConfig,
   tMs: number,
-  options?: { transparentBg?: boolean; isReducedMotion?: boolean }
+  options?: { transparentBg?: boolean; isReducedMotion?: boolean; palOverride?: Palette }
 ) {
   const { W, H, S, letters, poppies } = garden;
   const preset = MOTION_PRESETS.find((p) => p.id === gardenConfig.motionPreset) || MOTION_PRESETS[0];
@@ -250,7 +257,7 @@ export function renderPosterFrame(
   const t = tNorm * baseT; // map onto canonical preset timeline
   const phi = 2 * Math.PI * tNorm;
 
-  const pal = resolvePalette(gardenConfig);
+  const pal = options?.palOverride || resolvePalette(gardenConfig);
   const boilFrame = Math.floor(t / 120);
   const wind = gardenConfig.windIntensity;
   const isReduced = options?.isReducedMotion || gardenConfig.reducedMotionOverride;
@@ -960,7 +967,7 @@ function drawPosterFrame(
   const unit = Math.min(W, H);
   const pad = Math.max(16, unit * Math.max(0.035, posterConfig.margins * 0.65));
   const strokeW = Math.max(1, unit * 0.0014);
-  const col = hexToRgba(pal.type, 0.26);
+  const col = hexToRgba(pal.type, isLightBg(pal.bg) ? 0.34 : 0.26);
 
   const drawRectStroke = (x0: number, y0: number, x1: number, y1: number, w: number, cStr: string) => {
     bk.strokeStyle(cStr, w);
@@ -1027,7 +1034,7 @@ function drawPosterCaption(
   if (!bk.isSvg && bk.ctx) {
     const c = bk.ctx;
     c.save();
-    c.fillStyle = hexToRgba(pal.type, 0.5);
+    c.fillStyle = hexToRgba(pal.type, isLightBg(pal.bg) ? 0.68 : 0.52);
     c.font = `400 ${fontSize}px "DM Mono", monospace`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -1040,7 +1047,7 @@ function drawPosterCaption(
     }
     c.restore();
   } else {
-    bk.drawLetter(label, W * 0.5, y, fontSize, hexToRgba(pal.type, 0.5));
+    bk.drawLetter(label, W * 0.5, y, fontSize, hexToRgba(pal.type, isLightBg(pal.bg) ? 0.68 : 0.52));
   }
 }
 
@@ -1059,8 +1066,9 @@ export function renderPosterComposition(
   }
 ) {
   const { width: W, height: H } = getPosterDimensions(posterConfig);
-  const pal = resolvePalette(gardenConfig);
-  const bg = posterConfig.bgColor || pal.bg;
+  const rawPal = resolvePalette(gardenConfig);
+  const bg = posterConfig.bgColor || rawPal.bg;
+  const pal = ensureContrastPalette(rawPal, bg, Boolean(gardenConfig.customType));
 
   if (!options?.transparentBg) {
     bk.fillStyle(bg);
@@ -1097,12 +1105,14 @@ export function renderPosterComposition(
         renderPosterFrame(bk, garden, gardenConfig, tMs, {
           transparentBg: true,
           isReducedMotion: options?.isReducedMotion,
+          palOverride: pal,
         });
         c.restore();
       } else {
         renderPosterFrame(bk, garden, gardenConfig, tMs, {
           transparentBg: true,
           isReducedMotion: options?.isReducedMotion,
+          palOverride: pal,
         });
       }
     } else if (layer.kind === 'text') {

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_POSTER_CONFIG,
+  ensureContrastPalette,
   FLOWER_SPECIES,
   MOTION_PRESETS,
   PALETTES,
@@ -97,7 +98,12 @@ export function PosterStudio({
   const isVisible = useDocumentVisibility();
 
   const dims = useMemo(() => getPosterDimensions(posterConfig), [posterConfig]);
-  const pal = useMemo(() => resolvePalette(gardenConfig), [gardenConfig]);
+  const pal = useMemo(() => {
+    const base = resolvePalette(gardenConfig);
+    return posterConfig.bgColor
+      ? ensureContrastPalette(base, posterConfig.bgColor, Boolean(gardenConfig.customType))
+      : base;
+  }, [gardenConfig, posterConfig.bgColor]);
   const durationMs = getPresetDuration(gardenConfig);
   const layers = posterConfig.layers?.length ? posterConfig.layers : DEFAULT_POSTER_CONFIG.layers;
   const selectedLayer = layers.find((l) => l.id === selectedLayerId) || layers[0];
