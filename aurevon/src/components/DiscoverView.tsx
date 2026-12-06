@@ -52,6 +52,10 @@ function SampleCard({
         words: sample.text,
         seed: sample.seed,
         format: 'square',
+        backdropStyle: 'solid',
+        frameStyle: 'none',
+        ambientStyle: 'none',
+        showCaption: false,
       };
       const garden = rebuildPosterGarden(pCfg, cfg);
       ctx.save();

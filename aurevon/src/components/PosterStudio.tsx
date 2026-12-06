@@ -21,6 +21,7 @@ import {
   FLOWER_SPECIES,
   MOTION_PRESETS,
   PALETTES,
+  POSTER_CREATIVE_PRESETS,
   POSTER_FORMATS,
   resolvePalette,
 } from '../data/palettes';
@@ -42,8 +43,11 @@ import { createCanvasBackend } from '../engine/renderer';
 import { useDocumentVisibility } from '../state/useDocumentVisibility';
 import type {
   GardenConfig,
+  PosterAmbientStyle,
+  PosterBackdropStyle,
   PosterConfig,
   PosterFormatId,
+  PosterFrameStyle,
   PosterLayer,
   PosterTextLayer,
   TextAlign,
@@ -615,6 +619,111 @@ export function PosterStudio({
                       <div className="text-[10px] text-[#8C8C88]">{preset.sub}</div>
                     </button>
                   ))}
+                </div>
+              </section>
+
+              {/* Creative Poster Styles */}
+              <section className="space-y-3">
+                <div className="text-[11px] uppercase tracking-[0.08em] text-[#8C8C88]">CREATIVE STYLES</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {POSTER_CREATIVE_PRESETS.map((pr) => {
+                    const active =
+                      (posterConfig.backdropStyle ?? 'vignette') === pr.backdropStyle &&
+                      (posterConfig.frameStyle ?? 'hairline') === pr.frameStyle &&
+                      (posterConfig.ambientStyle ?? 'corners') === pr.ambientStyle;
+                    return (
+                      <button
+                        key={pr.id}
+                        type="button"
+                        onClick={() =>
+                          commitChange({
+                            backdropStyle: pr.backdropStyle,
+                            frameStyle: pr.frameStyle,
+                            ambientStyle: pr.ambientStyle,
+                            showCaption: pr.showCaption,
+                          })
+                        }
+                        aria-pressed={active}
+                        className={`text-left px-3 py-2 rounded-[10px] border transition-colors ${
+                          active
+                            ? 'border-white bg-[#1E1E1C]'
+                            : 'border-[#2E2E2C] hover:border-[#666662]'
+                        }`}
+                      >
+                        <div className="text-xs text-white">{pr.label}</div>
+                        <div className="text-[10px] text-[#8C8C88]">{pr.description}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <label className="text-[10px] text-[#8C8C88]">
+                    Backdrop
+                    <select
+                      value={posterConfig.backdropStyle ?? 'vignette'}
+                      onChange={(e) =>
+                        commitChange({ backdropStyle: e.target.value as PosterBackdropStyle })
+                      }
+                      className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2 py-1.5 text-white text-[11px]"
+                    >
+                      <option value="vignette">Vignette</option>
+                      <option value="arch">Arch Mat</option>
+                      <option value="glow">Aura Glow</option>
+                      <option value="paper">Paper</option>
+                      <option value="solid">Solid</option>
+                    </select>
+                  </label>
+                  <label className="text-[10px] text-[#8C8C88]">
+                    Frame
+                    <select
+                      value={posterConfig.frameStyle ?? 'hairline'}
+                      onChange={(e) =>
+                        commitChange({ frameStyle: e.target.value as PosterFrameStyle })
+                      }
+                      className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2 py-1.5 text-white text-[11px]"
+                    >
+                      <option value="hairline">Hairline</option>
+                      <option value="editorial">Double</option>
+                      <option value="ornate">Ornate</option>
+                      <option value="none">None</option>
+                    </select>
+                  </label>
+                  <label className="text-[10px] text-[#8C8C88]">
+                    Accents
+                    <select
+                      value={posterConfig.ambientStyle ?? 'corners'}
+                      onChange={(e) =>
+                        commitChange({ ambientStyle: e.target.value as PosterAmbientStyle })
+                      }
+                      className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2 py-1.5 text-white text-[11px]"
+                    >
+                      <option value="corners">Sprigs</option>
+                      <option value="petals">Petals</option>
+                      <option value="none">None</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  <label className="flex items-center justify-between text-[11px] text-[#CFCFC9] cursor-pointer">
+                    <span>Exhibition footer caption</span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(posterConfig.showCaption)}
+                      onChange={(e) => commitChange({ showCaption: e.target.checked })}
+                      className="accent-white w-4 h-4"
+                    />
+                  </label>
+                  {posterConfig.showCaption && (
+                    <input
+                      type="text"
+                      value={posterConfig.captionText || ''}
+                      onChange={(e) => commitChange({ captionText: e.target.value })}
+                      placeholder={`BOTANICAL STUDY · ${pal.name.toUpperCase()}`}
+                      className="w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-white placeholder:text-[#666662]"
+                    />
+                  )}
                 </div>
               </section>
 

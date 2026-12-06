@@ -22,6 +22,7 @@ import {
   FLOWER_SPECIES,
   isLightBg,
   PALETTES,
+  POSTER_CREATIVE_PRESETS,
   resolvePalette,
 } from '../src/data/palettes.ts';
 import { buildStoredZip, slugifyWords } from '../src/engine/zip.ts';
@@ -146,6 +147,13 @@ test('filterAndSortCreations filters by kind/query and sorts properly', () => {
 test('poster default config has valid botanical layer', () => {
   assert.equal(DEFAULT_POSTER_CONFIG.layers.length, 1);
   assert.equal(DEFAULT_POSTER_CONFIG.layers[0].kind, 'botanical');
+});
+
+test('poster creative presets cover all backdrop, frame, and ambient styles', () => {
+  assert.equal(POSTER_CREATIVE_PRESETS.length, 5);
+  assert.equal(DEFAULT_POSTER_CONFIG.backdropStyle, 'vignette');
+  assert.equal(DEFAULT_POSTER_CONFIG.frameStyle, 'hairline');
+  assert.equal(DEFAULT_POSTER_CONFIG.ambientStyle, 'corners');
 });
 
 test('flower species and discover templates are complete and valid', () => {

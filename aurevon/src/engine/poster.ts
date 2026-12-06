@@ -1,7 +1,8 @@
-import { DEFAULT_POSTER_CONFIG, MOTION_PRESETS, POSTER_FORMATS, resolvePalette } from '../data/palettes';
+import { DEFAULT_POSTER_CONFIG, isLightBg, MOTION_PRESETS, POSTER_FORMATS, resolvePalette } from '../data/palettes';
 import type {
   GardenConfig,
   LetterNode,
+  Palette,
   PosterConfig,
   PosterLayer,
   PosterTextLayer,
@@ -491,6 +492,301 @@ function drawTextLayer(
   }
 }
 
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  const n = parseInt(full.slice(0, 6), 16);
+  if (Number.isNaN(n)) return `rgba(255,255,255,${alpha})`;
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function drawPosterBackdrop(
+  bk: RenderBackend,
+  posterConfig: PosterConfig,
+  pal: Palette,
+  bg: string,
+  W: number,
+  H: number
+) {
+  const style = posterConfig.backdropStyle ?? 'solid';
+  if (style === 'solid') return;
+  const light = isLightBg(bg);
+
+  if (style === 'vignette') {
+    if (!bk.isSvg && bk.ctx) {
+      const c = bk.ctx;
+      c.save();
+      const grad = c.createRadialGradient(
+        W * 0.5,
+        H * 0.48,
+        Math.min(W, H) * 0.12,
+        W * 0.5,
+        H * 0.5,
+        Math.hypot(W, H) * 0.58
+      );
+      if (light) {
+        grad.addColorStop(0, 'rgba(255,255,255,0.22)');
+        grad.addColorStop(1, 'rgba(0,0,0,0.16)');
+      } else {
+        grad.addColorStop(0, hexToRgba(pal.type, 0.06));
+        grad.addColorStop(1, 'rgba(0,0,0,0.48)');
+      }
+      c.fillStyle = grad;
+      c.fillRect(0, 0, W, H);
+      c.restore();
+    } else {
+      bk.fillStyle(light ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.03)');
+      bk.fillEllipse(W * 0.5, H * 0.48, W * 0.42, H * 0.36);
+    }
+    return;
+  }
+
+  if (style === 'glow') {
+    if (!bk.isSvg && bk.ctx) {
+      const c = bk.ctx;
+      c.save();
+      const g1 = c.createRadialGradient(W * 0.5, H * 0.46, 0, W * 0.5, H * 0.46, Math.max(W, H) * 0.52);
+      g1.addColorStop(0, hexToRgba(pal.flower, light ? 0.16 : 0.14));
+      g1.addColorStop(0.55, hexToRgba(pal.stem, light ? 0.08 : 0.06));
+      g1.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g1;
+      c.fillRect(0, 0, W, H);
+      c.restore();
+    } else {
+      bk.fillStyle(hexToRgba(pal.flower, 0.08));
+      bk.fillEllipse(W * 0.5, H * 0.46, W * 0.38, H * 0.3);
+    }
+    return;
+  }
+
+  if (style === 'arch') {
+    const padX = Math.max(24, W * (posterConfig.margins + 0.04));
+    const padY = Math.max(28, H * (posterConfig.margins + 0.04));
+    const ax0 = padX;
+    const ax1 = W - padX;
+    const ay1 = H - padY;
+    const rx = (ax1 - ax0) * 0.5;
+    const archTop = padY;
+    const archSpringY = archTop + Math.min(rx, (ay1 - archTop) * 0.38);
+
+    const pts: Array<{ x: number; y: number }> = [];
+    pts.push({ x: ax0, y: ay1 });
+    pts.push({ x: ax0, y: archSpringY });
+    for (let i = 0; i <= 24; i++) {
+      const th = Math.PI + (i / 24) * Math.PI;
+      pts.push({
+        x: W * 0.5 + Math.cos(th) * rx,
+        y: archSpringY + Math.sin(th) * (archSpringY - archTop),
+      });
+    }
+    pts.push({ x: ax1, y: ay1 });
+
+    bk.fillStyle(light ? 'rgba(0,0,0,0.035)' : 'rgba(255,255,255,0.035)');
+    bk.fillSmoothClosed(pts);
+    bk.strokeStyle(hexToRgba(pal.type, 0.18), Math.max(1, Math.min(W, H) * 0.0014));
+    bk.strokePolyline([...pts, pts[0]]);
+    return;
+  }
+
+  if (style === 'paper') {
+    if (!bk.isSvg && bk.ctx) {
+      const c = bk.ctx;
+      c.save();
+      const grad = c.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, light ? 'rgba(255,248,235,0.28)' : 'rgba(255,244,228,0.04)');
+      grad.addColorStop(1, light ? 'rgba(180,165,140,0.14)' : 'rgba(0,0,0,0.28)');
+      c.fillStyle = grad;
+      c.fillRect(0, 0, W, H);
+      const r = mulberry32((posterConfig.seed + 313) >>> 0);
+      c.fillStyle = hexToRgba(pal.type, light ? 0.04 : 0.035);
+      for (let i = 0; i < 140; i++) {
+        const px = r() * W;
+        const py = r() * H;
+        const sz = 0.8 + r() * 1.6;
+        c.fillRect(px, py, sz, sz);
+      }
+      c.restore();
+    } else {
+      bk.fillStyle(hexToRgba(pal.type, 0.025));
+      bk.fillRect(0, 0, W, H);
+    }
+  }
+}
+
+function drawPosterAmbient(
+  bk: RenderBackend,
+  posterConfig: PosterConfig,
+  pal: Palette,
+  W: number,
+  H: number,
+  tMs: number,
+  isReduced: boolean
+) {
+  const mode = posterConfig.ambientStyle ?? 'none';
+  if (mode === 'none') return;
+  const r = mulberry32((posterConfig.seed + 777) >>> 0);
+  const unit = Math.min(W, H);
+
+  if (mode === 'petals') {
+    const count = 14;
+    for (let i = 0; i < count; i++) {
+      const baseX = (0.1 + r() * 0.8) * W;
+      const inUpper = i % 2 === 0;
+      const baseY = (inUpper ? 0.08 + r() * 0.22 : 0.7 + r() * 0.22) * H;
+      const rot = r() * Math.PI * 2;
+      const drift = isReduced ? 0 : Math.sin(tMs * 0.0012 + i * 1.3) * unit * 0.012;
+      const rx = unit * (0.006 + r() * 0.009);
+      const ry = rx * (0.45 + r() * 0.35);
+      bk.fillStyle(hexToRgba(i % 3 === 0 ? pal.stem : pal.flower, 0.26 + r() * 0.24));
+      bk.fillEllipse(baseX + drift, baseY - drift * 0.5, rx, ry, rot + drift * 0.02);
+    }
+    return;
+  }
+
+  if (mode === 'corners') {
+    const pad = Math.max(22, unit * (posterConfig.margins + 0.015));
+    const reach = unit * 0.11;
+    const corners = [
+      { x: pad, y: pad, sx: 1, sy: 1 },
+      { x: W - pad, y: pad, sx: -1, sy: 1 },
+      { x: pad, y: H - pad, sx: 1, sy: -1 },
+      { x: W - pad, y: H - pad, sx: -1, sy: -1 },
+    ];
+    const lineW = Math.max(1, unit * 0.0016);
+    corners.forEach((cn, idx) => {
+      const sway = isReduced ? 0 : Math.sin(tMs * 0.0015 + idx) * unit * 0.003;
+      const stemPts = [
+        { x: cn.x, y: cn.y + cn.sy * reach * 0.75 },
+        { x: cn.x + cn.sx * reach * 0.18, y: cn.y + cn.sy * reach * 0.25 },
+        { x: cn.x + cn.sx * reach * 0.72 + sway, y: cn.y + cn.sy * reach * 0.06 },
+      ];
+      bk.strokeStyle(hexToRgba(pal.stem, 0.55), lineW);
+      bk.strokePolyline(stemPts);
+
+      // Tiny accent bud & leaves
+      bk.fillStyle(hexToRgba(pal.flower, 0.75));
+      bk.fillCircle(
+        cn.x + cn.sx * reach * 0.72 + sway,
+        cn.y + cn.sy * reach * 0.06,
+        Math.max(2.5, unit * 0.0065)
+      );
+      bk.fillStyle(hexToRgba(pal.stem, 0.5));
+      bk.fillEllipse(
+        cn.x + cn.sx * reach * 0.24,
+        cn.y + cn.sy * reach * 0.22,
+        unit * 0.009,
+        unit * 0.004,
+        cn.sx * cn.sy * 0.7
+      );
+    });
+  }
+}
+
+function drawPosterFrame(
+  bk: RenderBackend,
+  posterConfig: PosterConfig,
+  pal: Palette,
+  W: number,
+  H: number
+) {
+  const frame = posterConfig.frameStyle ?? 'none';
+  if (frame === 'none') return;
+  const unit = Math.min(W, H);
+  const pad = Math.max(16, unit * Math.max(0.035, posterConfig.margins * 0.65));
+  const strokeW = Math.max(1, unit * 0.0014);
+  const col = hexToRgba(pal.type, 0.26);
+
+  const drawRectStroke = (x0: number, y0: number, x1: number, y1: number, w: number, cStr: string) => {
+    bk.strokeStyle(cStr, w);
+    bk.strokePolyline([
+      { x: x0, y: y0 },
+      { x: x1, y: y0 },
+      { x: x1, y: y1 },
+      { x: x0, y: y1 },
+      { x: x0, y: y0 },
+    ]);
+  };
+
+  if (frame === 'hairline') {
+    drawRectStroke(pad, pad, W - pad, H - pad, strokeW, col);
+    return;
+  }
+
+  if (frame === 'editorial') {
+    drawRectStroke(pad, pad, W - pad, H - pad, strokeW, col);
+    const inner = pad + Math.max(8, unit * 0.012);
+    drawRectStroke(inner, inner, W - inner, H - inner, strokeW * 0.85, hexToRgba(pal.type, 0.14));
+    return;
+  }
+
+  if (frame === 'ornate') {
+    drawRectStroke(pad, pad, W - pad, H - pad, strokeW, col);
+    const tick = unit * 0.018;
+    bk.fillStyle(hexToRgba(pal.flower, 0.7));
+    bk.fillCircle(W * 0.5, pad, Math.max(2.5, unit * 0.0045));
+    bk.fillCircle(W * 0.5, H - pad, Math.max(2.5, unit * 0.0045));
+    bk.strokeStyle(hexToRgba(pal.stem, 0.45), strokeW);
+    bk.strokePolyline([
+      { x: pad - tick * 0.4, y: pad + tick },
+      { x: pad + tick, y: pad - tick * 0.4 },
+    ]);
+    bk.strokePolyline([
+      { x: W - pad + tick * 0.4, y: pad + tick },
+      { x: W - pad - tick, y: pad - tick * 0.4 },
+    ]);
+    bk.strokePolyline([
+      { x: pad - tick * 0.4, y: H - pad - tick },
+      { x: pad + tick, y: H - pad + tick * 0.4 },
+    ]);
+    bk.strokePolyline([
+      { x: W - pad + tick * 0.4, y: H - pad - tick },
+      { x: W - pad - tick, y: H - pad + tick * 0.4 },
+    ]);
+  }
+}
+
+function drawPosterCaption(
+  bk: RenderBackend,
+  posterConfig: PosterConfig,
+  pal: Palette,
+  W: number,
+  H: number
+) {
+  if (!posterConfig.showCaption) return;
+  const label = (posterConfig.captionText || '').trim() || `BOTANICAL STUDY · ${pal.name.toUpperCase()}`;
+  const unit = Math.min(W, H);
+  const fontSize = Math.max(10, Math.round(unit * 0.014));
+  const y = H - Math.max(22, unit * Math.max(0.032, posterConfig.margins * 0.46));
+
+  if (!bk.isSvg && bk.ctx) {
+    const c = bk.ctx;
+    c.save();
+    c.fillStyle = hexToRgba(pal.type, 0.5);
+    c.font = `400 ${fontSize}px "DM Mono", monospace`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    if ('letterSpacing' in c) {
+      (c as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0.22em';
+    }
+    c.fillText(label, W * 0.5, y);
+    if ('letterSpacing' in c) {
+      (c as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
+    }
+    c.restore();
+  } else {
+    bk.drawLetter(label, W * 0.5, y, fontSize, hexToRgba(pal.type, 0.5));
+  }
+}
+
 /**
  * Renders a complete multi-layer poster composition (background + botanical/text layers).
  */
@@ -512,7 +808,10 @@ export function renderPosterComposition(
   if (!options?.transparentBg) {
     bk.fillStyle(bg);
     bk.fillRect(0, 0, W, H);
+    drawPosterBackdrop(bk, posterConfig, pal, bg, W, H);
   }
+
+  drawPosterAmbient(bk, posterConfig, pal, W, H, tMs, Boolean(options?.isReducedMotion));
 
   const layers: PosterLayer[] =
     posterConfig.layers && posterConfig.layers.length > 0
@@ -553,4 +852,7 @@ export function renderPosterComposition(
       drawTextLayer(bk, layer, W, H, pal.type);
     }
   });
+
+  drawPosterFrame(bk, posterConfig, pal, W, H);
+  drawPosterCaption(bk, posterConfig, pal, W, H);
 }

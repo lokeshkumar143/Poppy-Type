@@ -4,8 +4,11 @@ import type {
   GardenConfig,
   MotionPresetId,
   Palette,
+  PosterAmbientStyle,
+  PosterBackdropStyle,
   PosterConfig,
   PosterFormatId,
+  PosterFrameStyle,
 } from '../types/garden';
 
 export const PALETTES: Palette[] = [
@@ -256,6 +259,64 @@ export const DEFAULT_GARDEN_CONFIG: GardenConfig = {
   reducedMotionOverride: false,
 };
 
+export interface PosterCreativePreset {
+  id: string;
+  label: string;
+  description: string;
+  backdropStyle: PosterBackdropStyle;
+  frameStyle: PosterFrameStyle;
+  ambientStyle: PosterAmbientStyle;
+  showCaption: boolean;
+}
+
+export const POSTER_CREATIVE_PRESETS: PosterCreativePreset[] = [
+  {
+    id: 'gallery',
+    label: 'Gallery Mat',
+    description: 'Arch backdrop, double rule, corner sprigs',
+    backdropStyle: 'arch',
+    frameStyle: 'editorial',
+    ambientStyle: 'corners',
+    showCaption: true,
+  },
+  {
+    id: 'nocturne',
+    label: 'Nocturne Glow',
+    description: 'Floral aura, hairline frame, drifting petals',
+    backdropStyle: 'glow',
+    frameStyle: 'hairline',
+    ambientStyle: 'petals',
+    showCaption: true,
+  },
+  {
+    id: 'herbarium',
+    label: 'Herbarium',
+    description: 'Archival paper, ornate corners, study footer',
+    backdropStyle: 'paper',
+    frameStyle: 'ornate',
+    ambientStyle: 'corners',
+    showCaption: true,
+  },
+  {
+    id: 'spotlight',
+    label: 'Spotlight',
+    description: 'Soft vignette, hairline border, petals',
+    backdropStyle: 'vignette',
+    frameStyle: 'hairline',
+    ambientStyle: 'petals',
+    showCaption: false,
+  },
+  {
+    id: 'minimal',
+    label: 'Minimal',
+    description: 'Clean solid ground, borderless',
+    backdropStyle: 'solid',
+    frameStyle: 'none',
+    ambientStyle: 'none',
+    showCaption: false,
+  },
+];
+
 export const DEFAULT_POSTER_CONFIG: PosterConfig = {
   words: 'red poppy',
   seed: 7,
@@ -265,6 +326,11 @@ export const DEFAULT_POSTER_CONFIG: PosterConfig = {
   margins: 0.06,
   textPosition: 'center',
   bgColor: null,
+  backdropStyle: 'vignette',
+  frameStyle: 'hairline',
+  ambientStyle: 'corners',
+  showCaption: true,
+  captionText: '',
   layers: [
     {
       id: 'layer-botanical-main',
