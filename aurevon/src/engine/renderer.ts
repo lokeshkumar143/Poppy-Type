@@ -1401,7 +1401,8 @@ export function renderScene(bk: RenderBackend, opts: SceneRenderOpts) {
         sinkY = f * 18;
       }
       const pBoil = getBoil(pp.id, boilFrame, S, boilOff);
-      drawPoppy(
+      drawFlowerBySpecies(
+        pp.species ?? 'poppy',
         bk,
         pp.x,
         pp.y + sinkY,

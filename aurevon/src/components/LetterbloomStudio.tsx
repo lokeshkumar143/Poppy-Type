@@ -39,9 +39,11 @@ import {
 } from '../storage/gardenDb';
 import type {
   Butterfly,
+  FlowerSpeciesId,
   GardenConfig,
   LetterNode,
   PlantedPoppy,
+  PollinatorKind,
   PosterConfig,
   SavedCreation,
 } from '../types/garden';
@@ -91,10 +93,14 @@ export function LetterbloomStudio({
   const [storageError, setStorageError] = useState<string | null>(null);
   const [hasUnsavedWork, setHasUnsavedWork] = useState(false);
   const [is3D, setIs3D] = useState(false);
+  const [spawnCreature, setSpawnCreature] = useState<'auto' | PollinatorKind>('auto');
+  const [plantSpecies, setPlantSpecies] = useState<FlowerSpeciesId>('poppy');
   const isVisible = useDocumentVisibility();
 
   const is3DRef = useRef(false);
   is3DRef.current = is3D;
+  const plantSpeciesRef = useRef<FlowerSpeciesId>('poppy');
+  plantSpeciesRef.current = plantSpecies;
   const tilt3dRef = useRef({ yaw: 0, pitch: 0 });
 
   const appRef = useRef<HTMLDivElement | null>(null);
@@ -584,6 +590,7 @@ export function LetterbloomStudio({
         letterStates,
         extraPoppies: plantedPoppiesRef.current,
         extraButterflies: butterfliesRef.current.map((bf, idx) => {
+          if (bf.kind) return bf;
           const kinds = getPollinatorsForSpecies(cfg.flowerSpecies, 'auto');
           return { ...bf, kind: kinds[idx % kinds.length] };
         }),
@@ -861,6 +868,17 @@ export function LetterbloomStudio({
       if (now - lastPlantAtRef.current >= 1800) {
         lastPlantAtRef.current = now;
         if (plantedPoppiesRef.current.length >= 14) plantedPoppiesRef.current.shift();
+        const pool: Array<Exclude<FlowerSpeciesId, 'mixed'>> = [
+          'poppy',
+          'daisy',
+          'lavender',
+          'rose',
+          'sunburst',
+        ];
+        const chosen =
+          plantSpeciesRef.current === 'mixed'
+            ? pool[Math.floor(Math.random() * pool.length)]
+            : plantSpeciesRef.current;
         plantedPoppiesRef.current.push({
           id: allocId(),
           x: e.clientX,
@@ -871,6 +889,7 @@ export function LetterbloomStudio({
           phase2: Math.random() * Math.PI * 2,
           variant: Math.floor(Math.random() * 3),
           bornAt: now,
+          species: chosen,
         });
       }
       lastTapRef.current.time = 0;
@@ -1281,59 +1300,115 @@ export function LetterbloomStudio({
                   </button>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    const now = performance.now();
-                    if (butterfliesRef.current.length >= 6) butterfliesRef.current[0].leaving = true;
-                    butterfliesRef.current.push({
-                      id: allocId(),
-                      x: -30,
-                      y: viewRef.current.h * 0.35,
-                      vx: 0.15,
-                      vy: 0,
-                      s: Math.max(14, 0.15 * curSRef.current),
-                      tilt: 0,
-                      open: 0.5,
-                      state: 'flying',
-                      targetPoppy: null,
-                      wanderX: viewRef.current.w * 0.5,
-                      wanderY: viewRef.current.h * 0.4,
-                      bornAt: now,
-                      seed: Math.random() * 100,
-                    });
-                  }}
-                  title="Summon a butterfly"
-                  aria-label="Summon a white butterfly"
-                  className="hidden md:inline-flex px-2.5 py-2 rounded-full border text-[11px] hover:opacity-80"
+                <div
+                  className="inline-flex items-center rounded-full border overflow-hidden"
                   style={{ borderColor: barLine, color: pal.type }}
                 >
-                  + Butterfly
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const now = performance.now();
-                    if (plantedPoppiesRef.current.length >= 14) plantedPoppiesRef.current.shift();
-                    plantedPoppiesRef.current.push({
-                      id: allocId(),
-                      x: viewRef.current.w * (0.2 + Math.random() * 0.6),
-                      y: viewRef.current.h * (0.25 + Math.random() * 0.45),
-                      R: 0.24 * curSRef.current,
-                      rot: -0.5 + Math.random(),
-                      phase1: Math.random() * Math.PI * 2,
-                      phase2: Math.random() * Math.PI * 2,
-                      variant: Math.floor(Math.random() * 4),
-                      bornAt: now,
-                    });
-                  }}
-                  title="Plant a poppy"
-                  aria-label="Plant a free-standing poppy"
-                  className="hidden md:inline-flex px-2.5 py-2 rounded-full border text-[11px] hover:opacity-80"
+                  <select
+                    aria-label="Select insect to fly"
+                    value={spawnCreature}
+                    onChange={(e) => setSpawnCreature(e.target.value as 'auto' | PollinatorKind)}
+                    className="bg-transparent pl-2.5 pr-1 py-1.5 text-[11px] outline-none cursor-pointer"
+                    style={{ color: pal.type }}
+                  >
+                    <option value="auto" className="bg-[#161615] text-white">Auto Insect</option>
+                    <option value="butterfly" className="bg-[#161615] text-white">Butterfly</option>
+                    <option value="bee" className="bg-[#161615] text-white">Honey Bee</option>
+                    <option value="dragonfly" className="bg-[#161615] text-white">Dragonfly</option>
+                    <option value="ladybug" className="bg-[#161615] text-white">Ladybug</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const now = performance.now();
+                      if (butterfliesRef.current.length >= 6) butterfliesRef.current[0].leaving = true;
+                      const autoKinds = getPollinatorsForSpecies(gardenConfig.flowerSpecies, 'auto');
+                      const chosenKind: PollinatorKind =
+                        spawnCreature === 'auto'
+                          ? autoKinds[butterfliesRef.current.length % autoKinds.length]
+                          : spawnCreature;
+                      butterfliesRef.current.push({
+                        id: allocId(),
+                        x: -30,
+                        y: viewRef.current.h * (0.28 + Math.random() * 0.25),
+                        vx: 0.15,
+                        vy: 0,
+                        s: Math.max(14, 0.15 * curSRef.current),
+                        tilt: 0,
+                        open: 0.5,
+                        state: 'flying',
+                        targetPoppy: null,
+                        wanderX: viewRef.current.w * 0.5,
+                        wanderY: viewRef.current.h * 0.4,
+                        bornAt: now,
+                        seed: Math.random() * 100,
+                        kind: chosenKind,
+                      });
+                    }}
+                    title="Release selected insect"
+                    aria-label="Release selected insect"
+                    className="px-2.5 py-1.5 border-l text-[11px] hover:opacity-80"
+                    style={{ borderColor: barLine, color: pal.type }}
+                  >
+                    + Fly
+                  </button>
+                </div>
+
+                <div
+                  className="inline-flex items-center rounded-full border overflow-hidden"
                   style={{ borderColor: barLine, color: pal.type }}
                 >
-                  + Poppy
-                </button>
+                  <select
+                    aria-label="Select flower to plant"
+                    value={plantSpecies}
+                    onChange={(e) => setPlantSpecies(e.target.value as FlowerSpeciesId)}
+                    className="bg-transparent pl-2.5 pr-1 py-1.5 text-[11px] outline-none cursor-pointer"
+                    style={{ color: pal.type }}
+                  >
+                    <option value="poppy" className="bg-[#161615] text-white">Poppy</option>
+                    <option value="daisy" className="bg-[#161615] text-white">Daisy</option>
+                    <option value="lavender" className="bg-[#161615] text-white">Lavender</option>
+                    <option value="rose" className="bg-[#161615] text-white">Rose</option>
+                    <option value="sunburst" className="bg-[#161615] text-white">Sunburst</option>
+                    <option value="mixed" className="bg-[#161615] text-white">Mix</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const now = performance.now();
+                      if (plantedPoppiesRef.current.length >= 14) plantedPoppiesRef.current.shift();
+                      const pool: Array<Exclude<FlowerSpeciesId, 'mixed'>> = [
+                        'poppy',
+                        'daisy',
+                        'lavender',
+                        'rose',
+                        'sunburst',
+                      ];
+                      const chosen =
+                        plantSpecies === 'mixed'
+                          ? pool[Math.floor(Math.random() * pool.length)]
+                          : plantSpecies;
+                      plantedPoppiesRef.current.push({
+                        id: allocId(),
+                        x: viewRef.current.w * (0.2 + Math.random() * 0.6),
+                        y: viewRef.current.h * (0.25 + Math.random() * 0.45),
+                        R: 0.24 * curSRef.current,
+                        rot: -0.5 + Math.random(),
+                        phase1: Math.random() * Math.PI * 2,
+                        phase2: Math.random() * Math.PI * 2,
+                        variant: Math.floor(Math.random() * 4),
+                        bornAt: now,
+                        species: chosen,
+                      });
+                    }}
+                    title="Plant selected flower"
+                    aria-label="Plant selected flower"
+                    className="px-2.5 py-1.5 border-l text-[11px] hover:opacity-80"
+                    style={{ borderColor: barLine, color: pal.type }}
+                  >
+                    + Plant
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={() => setIs3D((v) => !v)}

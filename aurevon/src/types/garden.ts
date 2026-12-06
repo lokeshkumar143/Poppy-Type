@@ -277,6 +277,7 @@ export interface Butterfly {
   bornAt: number;
   seed: number;
   leaving?: boolean;
+  kind?: PollinatorKind;
 }
 
 export interface PlantedPoppy {
@@ -289,4 +290,5 @@ export interface PlantedPoppy {
   phase2: number;
   variant: number;
   bornAt: number;
+  species?: Exclude<FlowerSpeciesId, 'mixed'>;
 }
