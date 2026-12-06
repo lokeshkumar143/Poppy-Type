@@ -77,6 +77,7 @@ export function PosterStudio({
   onSavePoster,
 }: PosterStudioProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const asideRef = useRef<HTMLElement | null>(null);
   const stageFrameRef = useRef<HTMLDivElement | null>(null);
   const sheenRef = useRef<HTMLDivElement | null>(null);
   const startAtRef = useRef<number>(performance.now());
@@ -458,7 +459,10 @@ export function PosterStudio({
   return (
     <div className="h-full bg-[#111110] text-[#EDEDED] font-mono-ui text-xs tracking-[0.03em] flex flex-col md:grid md:grid-cols-[minmax(320px,380px)_1fr] overflow-y-auto md:overflow-hidden">
       {/* Left Studio Panel */}
-      <aside className="order-2 md:order-1 bg-[#161615] border-t md:border-t-0 md:border-r border-[#262624] flex flex-col md:overflow-hidden md:pt-24 lg:pt-16 pb-10 md:pb-0">
+      <aside
+        ref={asideRef}
+        className="order-2 md:order-1 shrink-0 md:shrink bg-[#161615] border-t md:border-t-0 md:border-r border-[#262624] flex flex-col md:overflow-hidden md:pt-24 lg:pt-16 pb-10 md:pb-0"
+      >
         <div className="px-5 py-4 border-b border-[#262624] flex items-center justify-between gap-2">
           <div>
             <h1 className="font-playfair font-semibold text-xl leading-tight text-white">
@@ -1162,7 +1166,7 @@ export function PosterStudio({
 
       {/* Right Stage */}
       <main
-        className="order-1 md:order-2 relative flex flex-col items-center justify-center px-4 sm:px-6 pt-28 sm:pt-24 pb-6 md:p-10 md:pt-24 lg:pt-20 overflow-hidden select-none"
+        className="order-1 md:order-2 shrink-0 md:shrink relative flex flex-col items-center justify-center px-4 sm:px-6 pt-[108px] sm:pt-24 pb-6 md:p-10 md:pt-24 lg:pt-20 overflow-hidden select-none"
         onPointerDown={(e) => {
           if (!is3D) return;
           tiltRef.current.dragging = true;
@@ -1198,8 +1202,16 @@ export function PosterStudio({
           }
         }}
       >
-        {/* 2D / 3D View Toggle */}
-        <div className="w-full flex justify-end mb-2.5 md:mb-0 md:w-auto md:absolute md:top-20 md:right-6 z-20 items-center gap-2">
+        {/* 2D / 3D View Toggle & Mobile Jump */}
+        <div className="w-full flex justify-between md:justify-end mb-3 md:mb-0 md:w-auto md:absolute md:top-20 md:right-6 z-20 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => asideRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="md:hidden px-3 py-1.5 rounded-full bg-[#161615]/90 border border-[#2E2E2C] text-[11px] text-[#EDEDED] hover:border-white"
+          >
+            Edit Poster ↓
+          </button>
+          <div className="flex items-center gap-2 ml-auto">
           {is3D && (
             <button
               type="button"
@@ -1244,6 +1256,7 @@ export function PosterStudio({
               <Box className="w-3 h-3" /> 3D
             </button>
           </div>
+          </div>
         </div>
 
         <div
@@ -1264,7 +1277,7 @@ export function PosterStudio({
             ref={canvasRef}
             width={dims.width}
             height={dims.height}
-            className="block max-w-full max-h-[65vh] md:max-h-[calc(100vh-120px)] w-auto h-auto"
+            className="block max-w-full max-h-[62vh] md:max-h-[calc(100vh-120px)] w-auto h-auto"
           />
           {is3D && (
             <div
