@@ -38,14 +38,18 @@ export function AurevonIntro({ hasVisitedBefore, onEnterComplete }: AurevonIntro
 
   useEffect(() => {
     const t = window.setTimeout(() => setMounted(true), 300);
-    const fallbackTimer = window.setTimeout(() => {
-      setVideoError((prev) => prev || !videoReady);
-    }, 6500);
     return () => {
       window.clearTimeout(t);
-      window.clearTimeout(fallbackTimer);
       timersRef.current.forEach((id) => window.clearTimeout(id));
     };
+  }, []);
+
+  useEffect(() => {
+    if (videoReady) return;
+    const fallbackTimer = window.setTimeout(() => {
+      setVideoError(true);
+    }, 6500);
+    return () => window.clearTimeout(fallbackTimer);
   }, [videoReady]);
 
   const computeDoorRect = useCallback((): DoorRect => {
@@ -114,7 +118,15 @@ export function AurevonIntro({ hasVisitedBefore, onEnterComplete }: AurevonIntro
     if (phase !== 'idle') return;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion || videoError || !videoReady) {
+    const vid = bgVideoRef.current;
+    if (
+      reducedMotion ||
+      videoError ||
+      !videoReady ||
+      !vid ||
+      vid.readyState < 2 ||
+      vid.videoWidth === 0
+    ) {
       onEnterComplete(dest);
       return;
     }
@@ -309,6 +321,14 @@ export function AurevonIntro({ hasVisitedBefore, onEnterComplete }: AurevonIntro
           />
         )}
 
+        {/* Bottom gradient scrim for crisp typography contrast over flowers */}
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 bottom-0 h-[58vh] z-[5] bg-gradient-to-t from-black/80 via-black/45 to-transparent transition-opacity duration-500 ${
+            isEntering ? 'opacity-0' : 'opacity-100'
+          }`}
+        />
+
         {/* Foreground copy & CTA */}
         <div
           className={`relative z-10 text-center px-6 pb-16 md:pb-24 max-w-4xl mx-auto transition-opacity duration-400 ${
@@ -337,7 +357,7 @@ export function AurevonIntro({ hasVisitedBefore, onEnterComplete }: AurevonIntro
               transitionDelay: mounted ? '600ms' : '0ms',
             }}
           >
-            An interactive botanical playground. Type, create, transform and turn your imagination into living art.
+            An interactive botanical playground. Type living letters, compose editorial posters, and watch your words bloom.
           </p>
 
           <div
