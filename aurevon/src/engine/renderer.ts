@@ -6,6 +6,7 @@ import type {
   Palette,
   PlantedPoppy,
   Point,
+  PollinatorKind,
   Stem,
 } from '../types/garden';
 import { clamp, easeOutCubic, hash2, lerp, springScale } from './math';
@@ -868,6 +869,167 @@ export function drawButterfly(
   bk.fillEllipse(x, y, 0.07 * s, 0.46 * s, tilt);
 }
 
+export function drawHoneyBee(
+  bk: RenderBackend,
+  x: number,
+  y: number,
+  s: number,
+  tilt: number,
+  open: number,
+  pal: Palette
+) {
+  const ct = Math.cos(tilt);
+  const st = Math.sin(tilt);
+  const toWorld = (lx: number, ly: number) => ({
+    x: x + lx * ct - ly * st,
+    y: y + lx * st + ly * ct,
+  });
+  const wingSpread = 0.45 + 0.55 * open;
+
+  // Translucent fluttering wings
+  [-1, 1].forEach((side) => {
+    const w1 = toWorld(0.32 * s * side * wingSpread, -0.08 * s);
+    bk.fillStyle('rgba(255,255,255,0.42)');
+    bk.fillEllipse(w1.x, w1.y, 0.34 * s, 0.16 * s, tilt + side * 0.45 * wingSpread);
+    const w2 = toWorld(0.22 * s * side * wingSpread, 0.12 * s);
+    bk.fillEllipse(w2.x, w2.y, 0.22 * s, 0.11 * s, tilt + side * 0.75 * wingSpread);
+  });
+
+  // Golden-amber abdomen + stripes
+  const abd = toWorld(0, 0.14 * s);
+  bk.fillStyle('#E8A838');
+  bk.fillEllipse(abd.x, abd.y, 0.18 * s, 0.26 * s, tilt);
+
+  [-0.02, 0.14, 0.28].forEach((dy, idx) => {
+    const w = idx === 1 ? 0.16 * s : 0.12 * s;
+    const p0 = toWorld(-w, dy * s);
+    const p1 = toWorld(w, dy * s);
+    bk.strokeStyle('#1D1C1A', Math.max(1.2, 0.065 * s));
+    bk.strokePolyline([p0, p1]);
+  });
+
+  // Thorax & head
+  const thx = toWorld(0, -0.14 * s);
+  bk.fillStyle('#2A2622');
+  bk.fillCircle(thx.x, thx.y, 0.13 * s);
+  const head = toWorld(0, -0.3 * s);
+  bk.fillCircle(head.x, head.y, 0.085 * s);
+
+  // Delicate antennae
+  [-1, 1].forEach((side) => {
+    bk.strokeStyle(pal.stem, Math.max(0.7, 0.024 * s));
+    bk.strokePolyline([
+      toWorld(0.03 * s * side, -0.36 * s),
+      toWorld(0.14 * s * side, -0.5 * s),
+    ]);
+  });
+}
+
+export function drawDragonfly(
+  bk: RenderBackend,
+  x: number,
+  y: number,
+  s: number,
+  tilt: number,
+  open: number,
+  pal: Palette
+) {
+  const ct = Math.cos(tilt);
+  const st = Math.sin(tilt);
+  const toWorld = (lx: number, ly: number) => ({
+    x: x + lx * ct - ly * st,
+    y: y + lx * st + ly * ct,
+  });
+  const wingSpread = 0.65 + 0.35 * open;
+
+  // 4 elongated shimmering wings
+  [-1, 1].forEach((side) => {
+    const fPos = toWorld(0.45 * s * side * wingSpread, -0.12 * s);
+    bk.fillStyle('rgba(240,248,255,0.36)');
+    bk.fillEllipse(fPos.x, fPos.y, 0.52 * s, 0.11 * s, tilt - side * 0.22);
+
+    const bPos = toWorld(0.4 * s * side * wingSpread, 0.08 * s);
+    bk.fillEllipse(bPos.x, bPos.y, 0.44 * s, 0.1 * s, tilt + side * 0.18);
+
+    bk.strokeStyle(pal.type, Math.max(0.5, 0.015 * s));
+    bk.strokePolyline([
+      toWorld(0.05 * s * side, -0.1 * s),
+      toWorld(0.82 * s * side * wingSpread, -0.2 * s),
+    ]);
+  });
+
+  // Slender segmented abdomen & thorax
+  bk.strokeStyle(pal.stem, Math.max(1.5, 0.075 * s));
+  bk.strokePolyline([toWorld(0, -0.22 * s), toWorld(0, 0.62 * s)]);
+  const head = toWorld(0, -0.26 * s);
+  bk.fillStyle(pal.flower);
+  bk.fillCircle(head.x, head.y, 0.085 * s);
+}
+
+export function drawLadybug(
+  bk: RenderBackend,
+  x: number,
+  y: number,
+  s: number,
+  tilt: number,
+  pal: Palette
+) {
+  const ct = Math.cos(tilt);
+  const st = Math.sin(tilt);
+  const toWorld = (lx: number, ly: number) => ({
+    x: x + lx * ct - ly * st,
+    y: y + lx * st + ly * ct,
+  });
+  const r = Math.max(4, s * 0.34);
+  bk.fillStyle(pal.flower);
+  bk.fillEllipse(x, y, r, r * 1.15, tilt);
+
+  // Wing seam & head
+  bk.strokeStyle(pal.core, Math.max(0.8, r * 0.12));
+  bk.strokePolyline([toWorld(0, -r * 0.8), toWorld(0, r * 1.05)]);
+  const head = toWorld(0, -r * 0.95);
+  bk.fillStyle(pal.core);
+  bk.fillCircle(head.x, head.y, r * 0.42);
+
+  // Spots
+  [
+    [-0.42, -0.15],
+    [0.42, -0.15],
+    [-0.36, 0.42],
+    [0.36, 0.42],
+  ].forEach(([sx, sy]) => {
+    const sp = toWorld(sx * r, sy * r);
+    bk.fillCircle(sp.x, sp.y, r * 0.18);
+  });
+}
+
+export function drawPollinator(
+  bk: RenderBackend,
+  kind: PollinatorKind,
+  x: number,
+  y: number,
+  s: number,
+  tilt: number,
+  open: number,
+  pal: Palette
+) {
+  switch (kind) {
+    case 'bee':
+      drawHoneyBee(bk, x, y, s, tilt, open, pal);
+      break;
+    case 'dragonfly':
+      drawDragonfly(bk, x, y, s, tilt, open, pal);
+      break;
+    case 'ladybug':
+      drawLadybug(bk, x, y, s, tilt, pal);
+      break;
+    case 'butterfly':
+    default:
+      drawButterfly(bk, x, y, s, tilt, open, pal);
+      break;
+  }
+}
+
 export interface LetterRenderState {
   letter: LetterNode;
   cx: number;
@@ -903,7 +1065,7 @@ export interface SceneRenderOpts {
   isReducedMotion?: boolean;
   letterStates: LetterRenderState[];
   extraPoppies: PlantedPoppy[];
-  extraButterflies: Array<Pick<Butterfly, 'x' | 'y' | 's' | 'tilt' | 'open'>>;
+  extraButterflies: Array<Pick<Butterfly, 'x' | 'y' | 's' | 'tilt' | 'open'> & { kind?: PollinatorKind }>;
   lightDisc: { x: number; y: number; r: number } | null;
   showCaret: boolean;
   caretPos: Point;
@@ -1221,7 +1383,7 @@ export function renderScene(bk: RenderBackend, opts: SceneRenderOpts) {
   });
 
   extraButterflies.forEach((bf) => {
-    drawButterfly(bk, bf.x, bf.y, bf.s, bf.tilt, bf.open, pal);
+    drawPollinator(bk, bf.kind ?? 'butterfly', bf.x, bf.y, bf.s, bf.tilt, bf.open, pal);
   });
 
   if (showCaret && caretH > 0.5) {

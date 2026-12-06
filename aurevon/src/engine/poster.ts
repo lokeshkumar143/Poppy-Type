@@ -10,6 +10,7 @@ import type {
   GardenConfig,
   LetterNode,
   Palette,
+  PollinatorKind,
   PosterConfig,
   PosterLayer,
   PosterTextLayer,
@@ -21,8 +22,9 @@ import {
   computeLayout,
   generateLetterGarden,
 } from './botanical';
-import { easeOutCubic, lerp, mulberry32, smoothstep } from './math';
+import { easeOutCubic, getPollinatorsForSpecies, lerp, mulberry32, smoothstep } from './math';
 import {
+  drawPollinator,
   type LetterRenderState,
   type RenderBackend,
   renderScene,
@@ -266,7 +268,14 @@ export function renderPosterFrame(
   const n = Math.max(1, nonSpace.length);
 
   let lightDisc: { x: number; y: number; r: number } | null = null;
-  const extraButterflies: Array<{ x: number; y: number; s: number; tilt: number; open: number }> = [];
+  const extraButterflies: Array<{
+    x: number;
+    y: number;
+    s: number;
+    tilt: number;
+    open: number;
+    kind?: PollinatorKind;
+  }> = [];
   let showCaret = false;
   let caretPos = { x: W * 0.5, y: H * 0.5 };
 
@@ -317,7 +326,15 @@ export function renderPosterFrame(
       open = Math.abs(Math.cos(17 * (t / 1000)));
       tilt = 0.4;
     }
-    extraButterflies.push({ x: bx, y: by, s: Math.max(18, 0.15 * S), tilt, open });
+    const speciesPollinators = getPollinatorsForSpecies(gardenConfig.flowerSpecies, 'auto');
+    extraButterflies.push({
+      x: bx,
+      y: by,
+      s: Math.max(18, 0.15 * S),
+      tilt,
+      open,
+      kind: speciesPollinators[0] || 'butterfly',
+    });
   }
 
   const letterStates: LetterRenderState[] = letters.map((l, idx) => {
@@ -1051,6 +1068,46 @@ function drawPosterCaption(
   }
 }
 
+function drawPosterPollinators(
+  bk: RenderBackend,
+  posterConfig: PosterConfig,
+  gardenConfig: GardenConfig,
+  pal: Palette,
+  W: number,
+  H: number,
+  tMs: number,
+  isReduced: boolean
+) {
+  const mode = posterConfig.pollinatorMode ?? 'auto';
+  const kinds = getPollinatorsForSpecies(gardenConfig.flowerSpecies, mode);
+  if (kinds.length === 0) return;
+
+  const unit = Math.min(W, H);
+  const r = mulberry32((posterConfig.seed + 515) >>> 0);
+  const centerY =
+    posterConfig.textPosition === 'top'
+      ? H * 0.34
+      : posterConfig.textPosition === 'bottom'
+        ? H * 0.66
+        : H * 0.5;
+
+  kinds.forEach((kind, idx) => {
+    const angle = idx * 2.25 + r() * 0.8;
+    const radX = W * (0.24 + 0.08 * (idx % 2));
+    const radY = H * (0.14 + 0.06 * ((idx + 1) % 2));
+    const phase = tMs * (kind === 'bee' ? 0.0022 : 0.0013) + idx * 1.9;
+    const hoverX = isReduced ? 0 : Math.sin(phase) * unit * 0.025;
+    const hoverY = isReduced ? 0 : Math.cos(phase * 1.4) * unit * 0.018;
+    const px = W * 0.5 + Math.cos(angle) * radX + hoverX;
+    const py = centerY + Math.sin(angle) * radY + hoverY;
+    const size = Math.max(14, unit * (kind === 'ladybug' ? 0.022 : 0.028));
+    const tilt = Math.cos(phase) * 0.25 + (idx % 2 === 0 ? -0.35 : 0.35);
+    const flapSpeed = kind === 'bee' || kind === 'dragonfly' ? 0.028 : 0.007;
+    const open = isReduced ? 0.85 : 0.35 + 0.65 * Math.abs(Math.sin(tMs * flapSpeed + idx));
+    drawPollinator(bk, kind, px, py, size, tilt, open, pal);
+  });
+}
+
 /**
  * Renders a complete multi-layer poster composition (background + botanical/text layers).
  */
@@ -1122,5 +1179,6 @@ export function renderPosterComposition(
 
   drawPosterFrame(bk, posterConfig, pal, W, H);
   drawPosterStamp(bk, posterConfig, pal, W, H);
+  drawPosterPollinators(bk, posterConfig, gardenConfig, pal, W, H, tMs, Boolean(options?.isReducedMotion));
   drawPosterCaption(bk, posterConfig, pal, W, H);
 }

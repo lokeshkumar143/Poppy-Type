@@ -56,6 +56,7 @@ function SampleCard({
         frameStyle: 'none',
         ambientStyle: 'none',
         stampStyle: 'none',
+        pollinatorMode: 'none',
         showCaption: false,
       };
       const garden = rebuildPosterGarden(pCfg, cfg);

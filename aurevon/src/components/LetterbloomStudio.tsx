@@ -16,7 +16,7 @@ import {
   updateButterflies,
 } from '../engine/botanical';
 import { exportScenePng, exportSceneSvg } from '../engine/export';
-import { clamp, easeOutCubic, lerp, smoothstep } from '../engine/math';
+import { clamp, easeOutCubic, getPollinatorsForSpecies, lerp, smoothstep } from '../engine/math';
 import { createCanvasBackend, renderScene, type SceneRenderOpts } from '../engine/renderer';
 import {
   createHistoryState,
@@ -578,7 +578,10 @@ export function LetterbloomStudio({
         isReducedMotion: reduced,
         letterStates,
         extraPoppies: plantedPoppiesRef.current,
-        extraButterflies: butterfliesRef.current,
+        extraButterflies: butterfliesRef.current.map((bf, idx) => {
+          const kinds = getPollinatorsForSpecies(cfg.flowerSpecies, 'auto');
+          return { ...bf, kind: kinds[idx % kinds.length] };
+        }),
         lightDisc: null,
         showCaret: withCaret && blinkOn,
         caretPos: { x: caretPosRef.current.x, y: caretPosRef.current.y },

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   clamp,
   easeOutCubic,
+  getPollinatorsForSpecies,
   hash2,
   lerp,
   mulberry32,
@@ -158,6 +159,15 @@ test('ensureContrastPalette adapts light text to dark ink on white background', 
   assert.equal(adapted.type, '#181816');
   const preserved = ensureContrastPalette(PALETTES[0], '#FFFFFF', true);
   assert.equal(preserved.type, PALETTES[0].type);
+});
+
+test('getPollinatorsForSpecies matches unique creatures to each flower species', () => {
+  assert.deepEqual(getPollinatorsForSpecies('daisy', 'auto'), ['bee', 'bee']);
+  assert.deepEqual(getPollinatorsForSpecies('poppy', 'auto'), ['butterfly', 'butterfly']);
+  assert.deepEqual(getPollinatorsForSpecies('rose', 'auto'), ['butterfly', 'ladybug']);
+  assert.deepEqual(getPollinatorsForSpecies('sunburst', 'auto'), ['bee', 'dragonfly']);
+  assert.deepEqual(getPollinatorsForSpecies('mixed', 'auto'), ['butterfly', 'bee', 'dragonfly']);
+  assert.deepEqual(getPollinatorsForSpecies('poppy', 'none'), []);
 });
 
 test('poster creative presets cover all backdrop, frame, and ambient styles', () => {

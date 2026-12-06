@@ -37,3 +37,29 @@ export function springScale(tSec: number, freq: number, damp: number): number {
   if (tSec > 3.5) return 1;
   return 1 - Math.exp(-damp * tSec) * Math.cos(freq * tSec);
 }
+
+export function getPollinatorsForSpecies(
+  species: 'poppy' | 'daisy' | 'lavender' | 'rose' | 'sunburst' | 'mixed',
+  mode: 'auto' | 'none' | 'butterfly' | 'bee' | 'ecosystem'
+): Array<'butterfly' | 'bee' | 'dragonfly' | 'ladybug'> {
+  if (mode === 'none') return [];
+  if (mode === 'butterfly') return ['butterfly', 'butterfly'];
+  if (mode === 'bee') return ['bee', 'bee'];
+  if (mode === 'ecosystem') return ['butterfly', 'bee', 'dragonfly', 'ladybug'];
+
+  switch (species) {
+    case 'daisy':
+      return ['bee', 'bee'];
+    case 'lavender':
+      return ['bee', 'butterfly'];
+    case 'rose':
+      return ['butterfly', 'ladybug'];
+    case 'sunburst':
+      return ['bee', 'dragonfly'];
+    case 'mixed':
+      return ['butterfly', 'bee', 'dragonfly'];
+    case 'poppy':
+    default:
+      return ['butterfly', 'butterfly'];
+  }
+}

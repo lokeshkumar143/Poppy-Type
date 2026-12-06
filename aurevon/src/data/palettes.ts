@@ -347,6 +347,7 @@ export const DEFAULT_POSTER_CONFIG: PosterConfig = {
   frameStyle: 'hairline',
   ambientStyle: 'garland',
   stampStyle: 'crest',
+  pollinatorMode: 'auto',
   showCaption: true,
   captionText: '',
   layers: [

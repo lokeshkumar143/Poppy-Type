@@ -113,6 +113,8 @@ export type PosterBackdropStyle =
 export type PosterFrameStyle = 'none' | 'hairline' | 'editorial' | 'ornate';
 export type PosterAmbientStyle = 'none' | 'petals' | 'corners' | 'garland' | 'meadow' | 'constellation';
 export type PosterStampStyle = 'none' | 'crest' | 'wax' | 'compass';
+export type PollinatorKind = 'butterfly' | 'bee' | 'dragonfly' | 'ladybug';
+export type PosterPollinatorMode = 'auto' | 'none' | 'butterfly' | 'bee' | 'ecosystem';
 
 export interface PosterConfig {
   words: string;
@@ -127,6 +129,7 @@ export interface PosterConfig {
   frameStyle?: PosterFrameStyle;
   ambientStyle?: PosterAmbientStyle;
   stampStyle?: PosterStampStyle;
+  pollinatorMode?: PosterPollinatorMode;
   showCaption?: boolean;
   captionText?: string;
   layers: PosterLayer[];

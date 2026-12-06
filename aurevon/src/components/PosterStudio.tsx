@@ -50,6 +50,7 @@ import type {
   PosterFormatId,
   PosterFrameStyle,
   PosterLayer,
+  PosterPollinatorMode,
   PosterStampStyle,
   PosterTextLayer,
   TextAlign,
@@ -629,6 +630,22 @@ export function PosterStudio({
                       <option value="crest">Botanical Crest</option>
                       <option value="wax">Wax Seal</option>
                       <option value="compass">Compass Mark</option>
+                      <option value="none">None</option>
+                    </select>
+                  </label>
+                  <label className="text-[10px] text-[#8C8C88] col-span-2">
+                    Pollinators (Matches Flower Species)
+                    <select
+                      value={posterConfig.pollinatorMode ?? 'auto'}
+                      onChange={(e) =>
+                        commitChange({ pollinatorMode: e.target.value as PosterPollinatorMode })
+                      }
+                      className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2 py-1.5 text-white text-[11px]"
+                    >
+                      <option value="auto">Auto (Match Flower Species)</option>
+                      <option value="bee">Honey Bees</option>
+                      <option value="butterfly">Butterflies</option>
+                      <option value="ecosystem">Full Ecosystem (Bee, Butterfly, Dragonfly, Ladybug)</option>
                       <option value="none">None</option>
                     </select>
                   </label>
