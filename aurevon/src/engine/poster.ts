@@ -997,7 +997,16 @@ function drawPosterFrame(
     bk.strokePolyline([
       { x: x0, y: y0 },
       { x: x1, y: y0 },
+    ]);
+    bk.strokePolyline([
+      { x: x1, y: y0 },
       { x: x1, y: y1 },
+    ]);
+    bk.strokePolyline([
+      { x: x1, y: y1 },
+      { x: x0, y: y1 },
+    ]);
+    bk.strokePolyline([
       { x: x0, y: y1 },
       { x: x0, y: y0 },
     ]);
