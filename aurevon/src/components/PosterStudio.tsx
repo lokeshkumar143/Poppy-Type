@@ -113,6 +113,7 @@ export function PosterStudio({
     posterConfig.customHeight,
     posterConfig.margins,
     posterConfig.textPosition,
+    gardenConfig.flowerSpecies,
     gardenConfig.compositionStyle,
     gardenConfig.density,
     gardenConfig.flowerSize,
@@ -522,107 +523,6 @@ export function PosterStudio({
                 </div>
               </section>
 
-              {/* Format & Layout */}
-              <section className="space-y-2.5">
-                <div className="text-[11px] uppercase tracking-[0.08em] text-[#8C8C88]">FORMAT &amp; LAYOUT</div>
-                <div className="grid grid-cols-2 gap-2">
-                  {POSTER_FORMATS.map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => commitChange({ format: f.id as PosterFormatId })}
-                      aria-pressed={posterConfig.format === f.id}
-                      className={`text-left px-3 py-2 rounded-[10px] border transition-colors ${
-                        posterConfig.format === f.id
-                          ? 'border-white bg-[#1E1E1C]'
-                          : 'border-[#2E2E2C] hover:border-[#666662]'
-                      }`}
-                    >
-                      <div className="text-xs text-white">{f.label}</div>
-                      <div className="text-[10px] text-[#8C8C88]">{f.sub}</div>
-                    </button>
-                  ))}
-                </div>
-
-                {posterConfig.format === 'custom' && (
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <label className="text-[10px] text-[#8C8C88]">
-                      Width (px)
-                      <input
-                        type="number"
-                        min={320}
-                        max={4096}
-                        value={posterConfig.customWidth}
-                        onChange={(e) => commitChange({ customWidth: Number(e.target.value) || 1200 })}
-                        className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2.5 py-1.5 text-white text-xs"
-                      />
-                    </label>
-                    <label className="text-[10px] text-[#8C8C88]">
-                      Height (px)
-                      <input
-                        type="number"
-                        min={320}
-                        max={4096}
-                        value={posterConfig.customHeight}
-                        onChange={(e) => commitChange({ customHeight: Number(e.target.value) || 1500 })}
-                        className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2.5 py-1.5 text-white text-xs"
-                      />
-                    </label>
-                  </div>
-                )}
-
-                <div className="flex items-center gap-2 pt-1">
-                  {(['top', 'center', 'bottom'] as TextPosition[]).map((pos) => (
-                    <button
-                      key={pos}
-                      type="button"
-                      onClick={() => commitChange({ textPosition: pos })}
-                      aria-pressed={posterConfig.textPosition === pos}
-                      className={`flex-1 py-1.5 rounded-lg border text-[11px] capitalize ${
-                        posterConfig.textPosition === pos
-                          ? 'border-white bg-[#1E1E1C] text-white'
-                          : 'border-[#2E2E2C] text-[#8C8C88]'
-                      }`}
-                    >
-                      {pos}
-                    </button>
-                  ))}
-                </div>
-
-                <SliderField
-                  label="Margins"
-                  value={posterConfig.margins}
-                  min={0.04}
-                  max={0.16}
-                  step={0.01}
-                  display={`${Math.round(posterConfig.margins * 100)}%`}
-                  onChange={(v) => commitChange({ margins: v })}
-                />
-              </section>
-
-              {/* Motion */}
-              <section className="space-y-2.5">
-                <div className="text-[11px] uppercase tracking-[0.08em] text-[#8C8C88]">MOTION</div>
-                <div className="grid grid-cols-2 gap-2">
-                  {MOTION_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => onGardenConfigChange({ motionPreset: preset.id })}
-                      aria-pressed={gardenConfig.motionPreset === preset.id}
-                      className={`text-left px-3 py-2 rounded-[10px] border transition-colors ${
-                        gardenConfig.motionPreset === preset.id
-                          ? 'border-white bg-[#1E1E1C]'
-                          : 'border-[#2E2E2C] hover:border-[#666662]'
-                      }`}
-                    >
-                      <div className="text-xs text-white">{preset.label}</div>
-                      <div className="text-[10px] text-[#8C8C88]">{preset.sub}</div>
-                    </button>
-                  ))}
-                </div>
-              </section>
-
               {/* Creative Poster Styles */}
               <section className="space-y-3">
                 <div className="text-[11px] uppercase tracking-[0.08em] text-[#8C8C88]">CREATIVE STYLES</div>
@@ -747,6 +647,107 @@ export function PosterStudio({
                       className="w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-white placeholder:text-[#666662]"
                     />
                   )}
+                </div>
+              </section>
+
+              {/* Format & Layout */}
+              <section className="space-y-2.5">
+                <div className="text-[11px] uppercase tracking-[0.08em] text-[#8C8C88]">FORMAT &amp; LAYOUT</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {POSTER_FORMATS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => commitChange({ format: f.id as PosterFormatId })}
+                      aria-pressed={posterConfig.format === f.id}
+                      className={`text-left px-3 py-2 rounded-[10px] border transition-colors ${
+                        posterConfig.format === f.id
+                          ? 'border-white bg-[#1E1E1C]'
+                          : 'border-[#2E2E2C] hover:border-[#666662]'
+                      }`}
+                    >
+                      <div className="text-xs text-white">{f.label}</div>
+                      <div className="text-[10px] text-[#8C8C88]">{f.sub}</div>
+                    </button>
+                  ))}
+                </div>
+
+                {posterConfig.format === 'custom' && (
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <label className="text-[10px] text-[#8C8C88]">
+                      Width (px)
+                      <input
+                        type="number"
+                        min={320}
+                        max={4096}
+                        value={posterConfig.customWidth}
+                        onChange={(e) => commitChange({ customWidth: Number(e.target.value) || 1200 })}
+                        className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2.5 py-1.5 text-white text-xs"
+                      />
+                    </label>
+                    <label className="text-[10px] text-[#8C8C88]">
+                      Height (px)
+                      <input
+                        type="number"
+                        min={320}
+                        max={4096}
+                        value={posterConfig.customHeight}
+                        onChange={(e) => commitChange({ customHeight: Number(e.target.value) || 1500 })}
+                        className="mt-1 w-full bg-[#0E0E0D] border border-[#2E2E2C] rounded-lg px-2.5 py-1.5 text-white text-xs"
+                      />
+                    </label>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2 pt-1">
+                  {(['top', 'center', 'bottom'] as TextPosition[]).map((pos) => (
+                    <button
+                      key={pos}
+                      type="button"
+                      onClick={() => commitChange({ textPosition: pos })}
+                      aria-pressed={posterConfig.textPosition === pos}
+                      className={`flex-1 py-1.5 rounded-lg border text-[11px] capitalize ${
+                        posterConfig.textPosition === pos
+                          ? 'border-white bg-[#1E1E1C] text-white'
+                          : 'border-[#2E2E2C] text-[#8C8C88]'
+                      }`}
+                    >
+                      {pos}
+                    </button>
+                  ))}
+                </div>
+
+                <SliderField
+                  label="Margins"
+                  value={posterConfig.margins}
+                  min={0.04}
+                  max={0.16}
+                  step={0.01}
+                  display={`${Math.round(posterConfig.margins * 100)}%`}
+                  onChange={(v) => commitChange({ margins: v })}
+                />
+              </section>
+
+              {/* Motion */}
+              <section className="space-y-2.5">
+                <div className="text-[11px] uppercase tracking-[0.08em] text-[#8C8C88]">MOTION</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {MOTION_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => onGardenConfigChange({ motionPreset: preset.id })}
+                      aria-pressed={gardenConfig.motionPreset === preset.id}
+                      className={`text-left px-3 py-2 rounded-[10px] border transition-colors ${
+                        gardenConfig.motionPreset === preset.id
+                          ? 'border-white bg-[#1E1E1C]'
+                          : 'border-[#2E2E2C] hover:border-[#666662]'
+                      }`}
+                    >
+                      <div className="text-xs text-white">{preset.label}</div>
+                      <div className="text-[10px] text-[#8C8C88]">{preset.sub}</div>
+                    </button>
+                  ))}
                 </div>
               </section>
 

@@ -777,59 +777,72 @@ function drawPosterAmbient(
   }
 
   if (mode === 'garland') {
-    const padX = Math.max(28, W * (posterConfig.margins + 0.05));
+    const aspect = H / Math.max(1, W);
+    const padX = Math.max(28, W * (posterConfig.margins + (aspect < 0.9 ? 0.04 : 0.06)));
     const spanW = W - padX * 2;
     const lineW = Math.max(1.2, unit * 0.0018);
-    const bands = [
-      { yBase: H * 0.14, curve: unit * 0.055, dir: 1 },
-      { yBase: H * 0.86, curve: unit * 0.055, dir: -1 },
-    ];
+    const topY = Math.max(36, H * (posterConfig.margins + (aspect > 1.3 ? 0.08 : 0.05)));
+    const botY = H - Math.max(44, H * (posterConfig.margins + (aspect > 1.3 ? 0.09 : 0.06)));
+    const curveAmp = unit * (aspect > 1.3 ? 0.065 : 0.038);
+
+    const bands: Array<{ yBase: number; curve: number; dir: number }> = [];
+    if (posterConfig.textPosition !== 'top') {
+      bands.push({ yBase: topY, curve: curveAmp, dir: 1 });
+    }
+    if (posterConfig.textPosition !== 'bottom') {
+      bands.push({ yBase: botY, curve: curveAmp, dir: -1 });
+    }
+
     bands.forEach((b, bIdx) => {
       const pts: Array<{ x: number; y: number }> = [];
-      for (let i = 0; i <= 24; i++) {
-        const u = i / 24;
+      for (let i = 0; i <= 28; i++) {
+        const u = i / 28;
         const x = padX + u * spanW;
         const sway = isReduced ? 0 : Math.sin(tMs * 0.0012 + u * 4 + bIdx) * unit * 0.004;
         const y = b.yBase + Math.sin(u * Math.PI) * b.curve * b.dir + sway;
         pts.push({ x, y });
       }
-      bk.strokeStyle(hexToRgba(pal.stem, 0.62), lineW);
+      bk.strokeStyle(hexToRgba(pal.stem, 0.65), lineW);
       bk.strokePolyline(pts);
 
-      for (let i = 2; i <= 22; i += 4) {
+      for (let i = 2; i <= 26; i += 4) {
         const p = pts[i];
         const ang = (i % 8 === 2 ? 0.55 : -0.55) * b.dir;
-        bk.fillStyle(hexToRgba(pal.stem, 0.52));
+        bk.fillStyle(hexToRgba(pal.stem, 0.54));
         bk.fillEllipse(p.x, p.y + b.dir * unit * 0.008, unit * 0.013, unit * 0.005, ang);
       }
-      [4, 12, 20].forEach((idx, fIdx) => {
+      const bloomIndices = aspect > 1.3 ? [3, 9, 14, 19, 25] : [4, 14, 24];
+      bloomIndices.forEach((idx, fIdx) => {
         const p = pts[idx];
-        const rBloom = unit * (fIdx === 1 ? 0.022 : 0.015);
-        drawStylizedBloom(bk, p.x, p.y, rBloom, fIdx * 0.9 + bIdx, pal, 0.82);
+        const isCenter = idx === 14;
+        const rBloom = unit * (isCenter ? 0.022 : 0.014);
+        drawStylizedBloom(bk, p.x, p.y, rBloom, fIdx * 0.9 + bIdx, pal, 0.84);
       });
     });
     return;
   }
 
   if (mode === 'meadow') {
-    const stemCount = 9;
-    const baseY = H - Math.max(18, unit * posterConfig.margins * 0.5);
+    const aspect = H / Math.max(1, W);
+    const stemCount = aspect < 0.95 ? 13 : 9;
+    const baseY = H - Math.max(18, unit * posterConfig.margins * 0.55);
+    const maxH = posterConfig.textPosition === 'bottom' ? H * 0.08 : H * (aspect > 1.3 ? 0.17 : 0.13);
     const lineW = Math.max(1.2, unit * 0.0018);
     for (let i = 0; i < stemCount; i++) {
       const u = (i + 0.5) / stemCount;
-      const x0 = W * (0.1 + u * 0.8) + (r() - 0.5) * W * 0.04;
-      const h = H * (0.1 + r() * 0.14);
-      const lean = (r() - 0.5) * unit * 0.08;
+      const x0 = W * (0.08 + u * 0.84) + (r() - 0.5) * W * 0.03;
+      const h = maxH * (0.45 + r() * 0.55);
+      const lean = (r() - 0.5) * unit * 0.07;
       const sway = isReduced ? 0 : Math.sin(tMs * 0.0014 + i * 0.9) * unit * 0.008;
       const tipX = x0 + lean + sway;
       const tipY = baseY - h;
-      bk.strokeStyle(hexToRgba(pal.stem, 0.66), lineW);
+      bk.strokeStyle(hexToRgba(pal.stem, 0.68), lineW);
       bk.strokePolyline([
         { x: x0, y: baseY },
         { x: x0 + lean * 0.45 + sway * 0.4, y: baseY - h * 0.55 },
         { x: tipX, y: tipY },
       ]);
-      bk.fillStyle(hexToRgba(pal.stem, 0.55));
+      bk.fillStyle(hexToRgba(pal.stem, 0.56));
       bk.fillEllipse(
         x0 + lean * 0.45,
         baseY - h * 0.48,
@@ -837,7 +850,7 @@ function drawPosterAmbient(
         unit * 0.0055,
         i % 2 === 0 ? 0.6 : -0.6
       );
-      drawStylizedBloom(bk, tipX, tipY, unit * (0.014 + r() * 0.01), i * 0.7, pal, 0.84);
+      drawStylizedBloom(bk, tipX, tipY, unit * (0.013 + r() * 0.01), i * 0.7, pal, 0.85);
     }
     return;
   }
@@ -874,12 +887,12 @@ function drawPosterStamp(
   const stamp = posterConfig.stampStyle ?? 'none';
   if (stamp === 'none') return;
   const unit = Math.min(W, H);
-  const r = Math.max(12, unit * 0.024);
+  const r = Math.max(12, unit * 0.023);
   const cx = W * 0.5;
-  const cy =
-    stamp === 'crest'
-      ? Math.max(44, unit * (posterConfig.margins + 0.055))
-      : H - Math.max(54, unit * (posterConfig.margins + 0.065));
+  const preferTop = stamp === 'crest' && posterConfig.textPosition !== 'top';
+  const cy = preferTop
+    ? Math.max(36, unit * (posterConfig.margins + 0.045))
+    : H - Math.max(54, unit * (posterConfig.margins + 0.07));
   const strokeW = Math.max(1, unit * 0.0014);
 
   if (stamp === 'crest') {
